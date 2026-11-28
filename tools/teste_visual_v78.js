@@ -16,7 +16,7 @@ assert(html.includes("norm:['Normal','Palavras a cada 7 segundos',7]"),'Normal n
 assert(html.includes("DF==='norm'?Math.min(7,Math.ceil(rem)):Math.ceil(rem)"),'contagem inicial ainda pode mostrar 8 em Normal');
 assert(html.includes("DF==='norm'?Math.min(7,raw):raw"),'próxima contagem ainda pode mostrar 8 em Normal');
 assert(html.includes("easy:['Easy','Palavras a cada 10 segundos',10]")&&html.includes("hard:['Hard','Palavras a cada 5 segundos',5]"),'Easy/Hard foram alterados');
-assert(html.includes('window.__rimaExerciseHintsV76=Array.isArray(c.hintWords)')===false,'código antigo de dica ainda está duplicado no render da palavra');
+assert(html.includes('window.__rimaExerciseHintsV76=Array.isArray(c.hintWords)?c.hintWords.slice(0,5):rhymeHintsV76(big);'),'integração das dicas V76 não foi preservada no render resiliente');
 assert(/versionCode\s*(?:=\s*)?98\b/.test(gradle),'versionCode não é 98');
 assert(/versionName\s*(?:=\s*)?['"]3\.5\.6['"]/.test(gradle),'versionName não é 3.5.6');
 console.log('V78_TEST_OK: safe first-word rendering, no stuck phase, Normal 7→6 countdown, Easy/Hard untouched, 3.5.6/code98');
