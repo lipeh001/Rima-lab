@@ -416,6 +416,13 @@ jobs:
         run: |
           node tools/teste_visual_v84.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir rolagem horizontal da página e área de toque do seletor V85 (3.6.3)
+        run: python3 tools/patch_visual_v85.py "$BUILD_DIR"
+      - name: Validar rolagem, largura do palco e player/motor preservados V85
+        shell: bash
+        run: |
+          node tools/teste_visual_v85.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
