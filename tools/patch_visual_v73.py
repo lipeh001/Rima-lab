@@ -31,7 +31,7 @@ h=h.replace(old,new,1)
 
 # Refresh title/genre even when the selection changes after an error while
 # playback is stopped (zSwap only refreshes the bar while play===true).
-old="pk();requestAnimationFrame(()=>{try{pk()}catch(e){}})}\\nfunction zFile(i)"
+old="pk();requestAnimationFrame(()=>{try{pk()}catch(e){}})}\nfunction zFile(i)"
 new="pk();requestAnimationFrame(()=>{try{pk()}catch(e){}});try{zBarUI()}catch(e){}}\\nfunction zFile(i)"
 if h.count(old)!=1: raise SystemExit('V73_FAIL: final de zLP não encontrado unicamente')
 h=h.replace(old,new,1)
