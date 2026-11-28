@@ -63,7 +63,7 @@ h=once(h,old_preview,new_preview,'reinício de prévia e rearmamento do relógio
 
 # For an already-loaded but paused selection (not a preview), resume from the
 # beginning and run wStart instead of continuing from an arbitrary pause point.
-old_audio="""if(ZS.k==='lib'&&ZS.key&&!ZS.loadingAudio){
+old_audio="""if(ZS.k==='lib'&&ZS.key&&!zPL&&!ZS.loadingAudio){
     if(zA&&zA.pl){try{zSetPL(1)}catch(e){}}
     else if(zA&&typeof zA.play==='function'){
      try{const resumed=zA.play();if(resumed&&resumed.catch)resumed.catch(()=>{})}catch(e){}
@@ -73,7 +73,7 @@ old_audio="""if(ZS.k==='lib'&&ZS.key&&!ZS.loadingAudio){
      zLoad(0);
     }
    }"""
-new_audio="""if(ZS.k==='lib'&&ZS.key&&!zPL&&!ZS.loadingAudio){
+new_audio="""if(ZS.k==='lib'&&ZS.key&&!ZS.loadingAudio){
     if(zA&&typeof zA.play==='function'){
      try{zA.currentTime=0;const resumed=zA.play();if(resumed&&resumed.catch)resumed.catch(()=>{})}catch(e){}
      try{zSetPL(1)}catch(e){}
