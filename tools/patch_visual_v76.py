@@ -131,7 +131,7 @@ const CHALLENGE_RIMAS_V76={
  'pergunta retórica':['resposta','proposta','aposta','encosta'],
  'anti-herói':['herói','rei','lei','sobrevivi']
 };
-const rimaKeyV76=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+const rimaKeyV76=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 const TROCA_RIMAS_NORM_V76=Object.fromEntries(Object.entries(TROCA_RIMAS_V76).map(([k,v])=>[rimaKeyV76(k),v]));
 const CHALLENGE_RIMAS_NORM_V76=Object.fromEntries(Object.entries(CHALLENGE_RIMAS_V76).map(([k,v])=>[rimaKeyV76(k),v]));
 const rimaListV76=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -218,7 +218,7 @@ new_word = r'''function wWord(){
 h = h[:a] + new_word + h[b:]
 
 # 4) The shared hint toggle renders the current exercise suggestions.
-old = "function show(){rm.textContent='';if(!on)return;const t=($('#cb').textContent||'').trim();if(!t||/[\\s+]/.test(t)||t.includes('...'))return;const family=rimasDe(t);if(!family)return;const l=[...new Set(family.split(',').map(x=>x.trim()).filter(Boolean))];if(l.length<2)return;l.slice(0,4).forEach(w=>{const e=document.createElement('span');e.textContent=w;rm.appendChild(e)})}"
+old = "function show(){rm.textContent='';if(!on)return;const t=($('#cb').textContent||'').trim();if(!t||/[\s+]/.test(t)||t.includes('...'))return;const family=rimasDe(t);if(!family)return;const l=[...new Set(family.split(',').map(x=>x.trim()).filter(Boolean))];if(l.length<2)return;l.slice(0,4).forEach(w=>{const e=document.createElement('span');e.textContent=w;rm.appendChild(e)})}"
 new_show = r'''function show(){
  rm.textContent='';
  if(!on)return;
