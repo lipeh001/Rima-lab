@@ -57,7 +57,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
  html body.pl:not(.pv).rima-live-landscape #ao > #su {
   display:none!important;visibility:hidden!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) {
   position:absolute!important;inset:4px 8px calc(108px + env(safe-area-inset-bottom,0px))!important;
   z-index:80!important;display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
@@ -71,13 +71,13 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch!important;
   touch-action:pan-y!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) > .bk {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .bk {
   grid-column:1!important;grid-row:1!important;justify-self:start!important;
   width:auto!important;min-width:112px!important;max-width:45%!important;
   height:34px!important;min-height:34px!important;max-height:34px!important;
   margin:0!important;padding:4px 12px!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) > #stg.stage {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > #stg.stage {
   grid-column:1!important;grid-row:2!important;justify-self:stretch!important;align-self:stretch!important;
   display:flex!important;position:relative!important;inset:auto!important;transform:none!important;float:none!important;
   flex-direction:column!important;align-items:stretch!important;justify-content:center!important;
@@ -85,33 +85,33 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   height:auto!important;min-height:170px!important;max-height:none!important;
   margin:0!important;padding:8px 14px!important;box-sizing:border-box!important;overflow:hidden!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) > .card:not(.stage) {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .card:not(.stage) {
   grid-column:1!important;grid-row:3!important;justify-self:stretch!important;align-self:stretch!important;
   display:flex!important;position:relative!important;flex-direction:column!important;align-items:stretch!important;
   width:100%!important;min-width:0!important;max-width:none!important;
   height:auto!important;min-height:250px!important;max-height:none!important;
   margin:0!important;padding:8px 10px!important;box-sizing:border-box!important;overflow:visible!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) > .card:not(.stage) > .row.nw {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .card:not(.stage) > .row.nw {
   display:flex!important;flex:0 0 auto!important;width:100%!important;min-height:26px!important;margin:0 0 2px!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) > .card:not(.stage) > p.mut {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .card:not(.stage) > p.mut {
   display:block!important;flex:0 0 auto!important;width:100%!important;margin:0 0 3px!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq {
   display:flex!important;position:relative!important;flex:1 1 auto!important;flex-direction:column!important;
   align-items:stretch!important;gap:5px!important;
   width:100%!important;min-width:0!important;max-width:none!important;
   height:auto!important;min-height:0!important;max-height:none!important;
   margin:0!important;padding:0!important;overflow:visible!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq > .row,
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq > .rima-v29-tools,
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq > .rima-v43-tools,
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq > .catalog-attribution {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .row,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .rima-v29-tools,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .rima-v43-tools,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .catalog-attribution {
   flex:0 0 auto!important;width:100%!important;max-width:none!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq > .bsl:not([hidden]) {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .bsl:not([hidden]) {
   display:flex!important;flex:1 1 auto!important;flex-direction:column!important;flex-wrap:nowrap!important;
   align-items:stretch!important;gap:7px!important;
   width:calc(100% - 40px)!important;min-width:0!important;max-width:none!important;
@@ -120,12 +120,12 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;
   -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;scrollbar-width:thin!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) #bq > .bsl:not([hidden]) > .bi {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .bsl:not([hidden]) > .bi {
   display:flex!important;position:relative!important;flex:0 0 auto!important;flex-direction:row!important;
   align-items:center!important;width:100%!important;min-width:0!important;max-width:100%!important;
   height:auto!important;min-height:76px!important;margin:0!important;box-sizing:border-box!important
  }
- html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) > .btn.w {
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .btn.w {
   grid-column:1!important;grid-row:4!important;justify-self:stretch!important;
   width:100%!important;height:38px!important;min-height:38px!important;max-height:38px!important;margin:0!important
  }
