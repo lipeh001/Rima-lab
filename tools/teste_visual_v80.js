@@ -10,6 +10,7 @@ assert(html.includes('rimalab-stage-copy-curvature-v80'),'runtime de layout V80 
 assert(html.includes('function groupCurveChars(wrapper)'),'caracteres curvos não são agrupados por palavra');
 assert(html.includes("token.className='rima-v79-word-token'"),'tokens de palavras não são criados');
 assert(html.includes('new MutationObserver(schedule)'),'palco não acompanha mutações de texto/curva');
+assert(html.includes('setTimeout(()=>{pending=false;try{apply()}'),'reaplicação do palco não espera o observador de curva legado');
 assert(html.includes('cb.dataset.rimaCurveText=(cb.textContent||\'\').trim();'),'cache da curva V25 não é sincronizado com o wrapper longo');
 assert(html.includes('text-wrap:balance!important'),'texto não usa quebra equilibrada');
 assert(html.includes('.rima-v79-word-token'),'CSS para quebra entre palavras ausente');
