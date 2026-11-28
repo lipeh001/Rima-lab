@@ -55,6 +55,12 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   z-index:79!important;overflow:visible!important;box-sizing:border-box!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #su {
+  display:block!important;position:static!important;width:100%!important;max-width:none!important;
+  height:auto!important;max-height:none!important;column-count:1!important;overflow:visible!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > .home-hero,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #train-step-1,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #train-step-2 {
   display:none!important;visibility:hidden!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) {
@@ -159,7 +165,13 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   if(!mq||!mq.matches||!body.classList.contains('pl')||body.classList.contains('pv')||!lv||lv.hidden)return;
   body.classList.add('rima-live-landscape');root.classList.add('rima-live-landscape');
   const su=document.querySelector('#ao > #su');
-  if(su){su.style.setProperty('display','none','important');su.setAttribute('aria-hidden','true')}
+  if(su){
+   su.style.setProperty('display','block','important');
+   su.style.setProperty('column-count','1','important');
+   su.querySelectorAll(':scope > .home-hero,:scope > #train-step-1,:scope > #train-step-2').forEach(el=>{
+    el.style.setProperty('display','none','important');el.setAttribute('aria-hidden','true');
+   });
+  }
   const set=(el,k,v)=>el&&el.style.setProperty(k,v,'important');
   set(lv,'position','absolute');set(lv,'inset','4px 8px calc(108px + env(safe-area-inset-bottom,0px))');
   set(lv,'width','auto');set(lv,'height','auto');set(lv,'max-width','none');set(lv,'max-height','none');
@@ -181,7 +193,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
 # V82's landscape observer also wrote height:100% and min-height:0 inline,
 # collapsing the list inside its content-sized parent. Normalize its sizing at source.
 old="set('height','100%');set('min-height','0');set('max-height','none');set('flex','1 1 0');set('flex-shrink','1');"
-new="set('height','auto');set('min-height','128px');set('max-height','min(34vh,190px)');set('flex','1 1 auto');set('flex-shrink','1');"
+new="set('height','auto');set('min-height','88px');set('max-height','min(34vh,190px)');set('flex','1 1 auto');set('flex-shrink','1');"
 if h.count(old)!=1: raise SystemExit('V86_FAIL: observer V82 de altura zero não encontrado')
 h=h.replace(old,new,1)
 old="set('display','flex');set('flex-direction','column');set('flex-wrap','nowrap');set('width','100%');set('max-width','100%');"
