@@ -409,6 +409,13 @@ jobs:
         run: |
           node tools/teste_visual_v83.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Restaurar detector/player e corrigir somente palco horizontal V84 (3.6.2)
+        run: python3 tools/patch_visual_v84.py "$BUILD_DIR"
+      - name: Validar restauração do motor/player e largura do palco V84
+        shell: bash
+        run: |
+          node tools/teste_visual_v84.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
