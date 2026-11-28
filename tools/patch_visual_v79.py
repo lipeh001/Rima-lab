@@ -163,7 +163,7 @@ runtime=r'''<script id="rimalab-regression-integration-v79">
     else if(typeof cA!=='undefined'&&cA&&Array.isArray(cA[1])){
      const i=k%(4+(typeof nb4==='number'?nb4:4));
      const source=cA[1][i<4?i:3]||cA[1][3]||'';
-     const anchor=String(source||'').trim().split(/\\s+/).pop();
+     const anchor=String(source||'').trim().split(/\s+/).pop();
      renderHints(typeof rhymeHintsV76==='function'?rhymeHintsV76(anchor):[]);
      queueMicrotask(()=>renderHints(window.__rimaExerciseHintsV76));
     }
