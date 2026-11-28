@@ -64,7 +64,7 @@ runtime=r'''<script id="rimalab-stage-copy-curvature-v80">
  let pending=false;
  function schedule(){
   if(pending)return;pending=true;
-  requestAnimationFrame(()=>{pending=false;try{apply()}catch(e){window.__rimaStageWrapErrorV80=String(e&&e.message||e)}});
+  setTimeout(()=>{pending=false;try{apply()}catch(e){window.__rimaStageWrapErrorV80=String(e&&e.message||e)}},0);
  }
  const observer=new MutationObserver(schedule);
  observer.observe(cb,{childList:true,subtree:true,characterData:true});
