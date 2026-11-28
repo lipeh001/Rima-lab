@@ -58,7 +58,7 @@ runtime=r'''<script id="rimalab-stage-copy-curvature-v80">
    }
   }
   groupCurveChars(wrapper);
-  const stageFont=content.length>=52?22:content.length>=38?24:content.length>=26?28:32;
+  const stageFont=content.length>=52?15:content.length>=38?17:content.length>=26?20:26;
   cb.style.setProperty('font-size',stageFont+'px','important');
   cb.style.setProperty('line-height','1.08','important');
   /* Match V25's curve cache to the normalized wrapped text so it won't replace the wrapper on the next observer pass. */
@@ -74,7 +74,7 @@ runtime=r'''<script id="rimalab-stage-copy-curvature-v80">
  const fontObserver=new MutationObserver(()=>{
   if(!cb.classList.contains('rima-v79-word-wrap'))return;
   const len=(cb.textContent||'').trim().length;
-  const desired=(len>=52?22:len>=38?24:len>=26?28:32)+'px';
+  const desired=(len>=52?15:len>=38?17:len>=26?20:26)+'px';
   if(cb.style.getPropertyValue('font-size')!==desired)cb.style.setProperty('font-size',desired,'important');
  });
  fontObserver.observe(cb,{attributes:true,attributeFilter:['style']});
