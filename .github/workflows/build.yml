@@ -115,6 +115,8 @@ on:
       - 'tools/teste_visual_v74.js'
       - 'tools/patch_visual_v75.py'
       - 'tools/teste_visual_v75.js'
+      - 'tools/patch_visual_v76.py'
+      - 'tools/teste_visual_v76.js'
       - 'tools/teste_visual_v22.js'
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
@@ -340,6 +342,13 @@ jobs:
         shell: bash
         run: |
           node tools/teste_visual_v75.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir espaçamento, dicas por exercício e player responsivo V76 (3.5.4)
+        run: python3 tools/patch_visual_v76.py "$BUILD_DIR"
+      - name: Validar V76
+        shell: bash
+        run: |
+          node tools/teste_visual_v76.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
