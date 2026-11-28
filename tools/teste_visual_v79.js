@@ -14,6 +14,7 @@ assert(/zGridReset\(\);zL=0;zBI=-1;zQ=-1;zPre=-1;ZY\.win=\[\];\s*\/\* Re-arm the
 assert(html.includes('zA.currentTime=0;const resumed=zA.play()'),'prévia não reinicia/reproduz áudio local');
 assert(html.includes("btn.addEventListener('click',function(ev)"),'toggle centralizado não tem listener funcional');
 assert(html.includes('window.rimaSetExerciseHintsV79=renderHints'),'renderer de dicas não está exposto');
+assert(!html.includes("new MutationObserver(()=>{show();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}).observe($('#cb')"),'observer V76 com estado local ainda pode apagar as dicas V79');
 assert(html.includes('const oldAtq=window.atqBar;'),'modo ataque/resposta não integra as dicas');
 assert(html.includes("window.__rimaExerciseHintsV76=Array.isArray(words)?words.slice(0,5):[];"),'lista de dicas não é atualizada de forma central');
 assert(html.includes('animation-duration:var(--rima-v79-marquee-duration,18s)!important;'),'duração de animação não sobrepõe shorthand V77');
