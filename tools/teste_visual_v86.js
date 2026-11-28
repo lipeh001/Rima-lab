@@ -12,7 +12,7 @@ const checks=[
  ['palco e seletor usam uma única coluna',html.includes('grid-template-columns:minmax(0,1fr)!important')&&html.includes('position:absolute!important;inset:4px 8px')],
  ['palco fica antes do seletor',html.includes('grid-row:2!important')&&html.includes('grid-row:3!important')],
  ['lista vertical e com gesto pan-y',html.includes("flex-direction','column'")&&html.includes("overflow-y','auto'")&&html.includes("overflow-x','hidden'")],
- ['lista tem altura suficiente para card inteiro',html.includes("min-height','128px'")&&html.includes("min-height','76px'")],
+ ['lista tem altura suficiente para card inteiro',html.includes("min-height','88px'")&&html.includes("min-height','76px'")],
  ['lista centralizada com margens',html.includes("width','calc(100% - 40px)")&&html.includes("margin','6px auto 10px")],
  ['função antiga não força faixa horizontal de 112px',!html.includes("height','112px','important'")&&!html.includes("flex','0 0 112px','important'")],
  ['observer V82 não zera a altura da lista',html.includes("set('height','auto');set('min-height','128px');set('max-height','min(34vh,190px)')")],
