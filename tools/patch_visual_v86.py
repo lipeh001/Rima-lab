@@ -159,6 +159,16 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
  schedule();setTimeout(schedule,220);setTimeout(schedule,700);
 })();
 </script>'''
+# V82's landscape observer also wrote height:100% and min-height:0 inline,
+# collapsing the list inside its content-sized parent. Normalize its sizing at source.
+old="set('height','100%');set('min-height','0');set('max-height','none');set('flex','1 1 0');set('flex-shrink','1');"
+new="set('height','auto');set('min-height','128px');set('max-height','min(34vh,190px)');set('flex','1 1 auto');set('flex-shrink','1');"
+if h.count(old)!=1: raise SystemExit('V86_FAIL: observer V82 de altura zero não encontrado')
+h=h.replace(old,new,1)
+old="set('display','flex');set('flex-direction','column');set('flex-wrap','nowrap');set('width','100%');set('max-width','100%');"
+new="set('display','flex');set('flex-direction','column');set('flex-wrap','nowrap');set('width','calc(100% - 40px)');set('max-width','none');set('margin','6px auto 10px');"
+if h.count(old)!=1: raise SystemExit('V86_FAIL: largura/centralização do observer V82 não encontrada')
+h=h.replace(old,new,1)
 h=h.replace('</body>',css+'\n</body>',1)
 
 m=re.search(r'\bversionCode\s*(?:=\s*)?(\d+)',g)
