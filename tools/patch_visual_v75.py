@@ -14,6 +14,8 @@ runtime=r'''<script id="rimalab-horizontal-selector-player-splash-v75">
 (function(){
  'use strict';
  const body=document.body,html=document.documentElement,lv=document.getElementById('lv');
+ // The app keeps these as top-level lexical bindings; expose stable aliases for the existing V69/V72 marquee runtimes.
+ try{window.ZS=ZS;window.ZLIB=ZLIB;window.zKey=zKey}catch(_){}
  const mq=window.matchMedia?window.matchMedia('(orientation:landscape) and (min-width:560px)'):null;
  function wide(){return !!(mq&&mq.matches)}
  function syncOrientation(){
@@ -41,7 +43,7 @@ runtime=r'''<script id="rimalab-horizontal-selector-player-splash-v75">
  // Resolve the player title by stable track key across every catalog category.
  function selectedTitle(){
   try{
-   if(!window.ZS||ZS.k!=='lib'||!ZS.key||!window.ZLIB||typeof window.zKey!=='function')return '';
+   if(typeof ZS==='undefined'||ZS.k!=='lib'||!ZS.key||typeof ZLIB==='undefined'||typeof zKey!=='function')return '';
    const key=String(ZS.key);
    for(const category of Object.keys(ZLIB)){
     const rows=ZLIB[category]&&ZLIB[category][1];
@@ -54,7 +56,7 @@ runtime=r'''<script id="rimalab-horizontal-selector-player-splash-v75">
  }
  function refreshTitle(){
   const title=selectedTitle();
-  if(title&&window.ZS)ZS.name=title;
+  if(title&&typeof ZS!=='undefined')ZS.name=title;
   try{if(typeof window.zBarUI==='function')zBarUI()}catch(_){}
   try{if(window.rimaPlayerTitleRefreshV72)rimaPlayerTitleRefreshV72()}catch(_){}
  }
