@@ -58,6 +58,8 @@ runtime=r'''<script id="rimalab-stage-copy-curvature-v80">
    }
   }
   groupCurveChars(wrapper);
+  /* Match V25's curve cache to the normalized wrapped text so it won't replace the wrapper on the next observer pass. */
+  cb.dataset.rimaCurveText=(cb.textContent||'').trim();
  }
  let pending=false;
  function schedule(){
