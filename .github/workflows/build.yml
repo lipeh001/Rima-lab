@@ -123,6 +123,8 @@ on:
       - 'tools/teste_visual_v78.js'
       - 'tools/patch_visual_v79.py'
       - 'tools/teste_visual_v79.js'
+      - 'tools/patch_visual_v80.py'
+      - 'tools/teste_visual_v80.js'
       - 'tools/teste_visual_v22.js'
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
@@ -376,6 +378,13 @@ jobs:
         shell: bash
         run: |
           node tools/teste_visual_v79.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Equilibrar palavras longas no palco e preservar animação V80 (3.5.8)
+        run: python3 tools/patch_visual_v80.py "$BUILD_DIR"
+      - name: Validar V80
+        shell: bash
+        run: |
+          node tools/teste_visual_v80.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
