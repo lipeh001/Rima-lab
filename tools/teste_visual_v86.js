@@ -15,6 +15,8 @@ const checks=[
  ['lista tem altura suficiente para card inteiro',html.includes("min-height','128px'")&&html.includes("min-height','76px'")],
  ['lista centralizada com margens',html.includes("width','calc(100% - 40px)")&&html.includes("margin','6px auto 10px")],
  ['função antiga não força faixa horizontal de 112px',!html.includes("height','112px','important'")&&!html.includes("flex','0 0 112px','important'")],
+ ['observer V82 não zera a altura da lista',html.includes("set('height','auto');set('min-height','128px');set('max-height','min(34vh,190px)')")],
+ ['observer V82 mantém a lista centralizada',html.includes("set('width','calc(100% - 40px)');set('max-width','none');set('margin','6px auto 10px')" )],
  ['player não foi alterado pelo patch V86',!html.includes('rimalab-landscape-stage-and-vertical-beat-list-v86')||!html.slice(html.indexOf('rimalab-landscape-stage-and-vertical-beat-list-v86')).includes('#pbar')],
  ['motor de BPM não foi alterado pelo patch V86',!html.slice(html.indexOf('rimalab-landscape-stage-and-vertical-beat-list-v86')).includes('analysisVersion')],
  ['versionCode 106',/\bversionCode\s*(?:=\s*)?106/.test(gradle)],
