@@ -56,7 +56,7 @@ new_mk = r'''const TROCA_RIMAS_V76={
 const CHALLENGE_RIMAS_V76={
  letra:['caderno','inferno','governo','eterno'],
  'sem eu':['meu','céu','chapéu','troféu'],
- segredo:['medo','enredo','cedo','deg redo'.replace(' ','')],
+ segredo:['medo','enredo','cedo','degredo'],
  dobro:['tempero','acelero','espero','exagero'],
  'câmera lenta':['aguenta','enfrenta','experimenta','aumenta'],
  'mesma rima':['coração','paixão','razão','canção'],
@@ -131,11 +131,14 @@ const CHALLENGE_RIMAS_V76={
  'pergunta retórica':['resposta','proposta','aposta','encosta'],
  'anti-herói':['herói','rei','lei','sobrevivi']
 };
-const rimaKeyV76=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+const rimaKeyV76=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+const TROCA_RIMAS_NORM_V76=Object.fromEntries(Object.entries(TROCA_RIMAS_V76).map(([k,v])=>[rimaKeyV76(k),v]));
+const CHALLENGE_RIMAS_NORM_V76=Object.fromEntries(Object.entries(CHALLENGE_RIMAS_V76).map(([k,v])=>[rimaKeyV76(k),v]));
 const rimaListV76=s=>String(s||'').split(',').map(x=>x.trim()).filter(Boolean);
 function challengeHintsV76(label,big){
- const k=rimaKeyV76(label),direct=CHALLENGE_RIMAS_V76[k];
+ const k=rimaKeyV76(label),direct=CHALLENGE_RIMAS_NORM_V76[k];
  if(direct)return direct.slice(0,5);
+ if(k==='tema e estilo'){const target=String(big||'').trim(),family=target&&rimasDe(target);if(family){const words=rimaListV76(family);if(words.length>=2)return words.slice(0,5)}}
  const text=String(big||'').trim(),word=text.split(/\s+/).filter(x=>/[A-Za-zÀ-ÿ]{4,}/.test(x)).pop();
  const byWord=word&&rimasDe(word);
  if(byWord){const list=rimaListV76(byWord);if(list.length>=2)return list.slice(0,5)}
@@ -155,7 +158,7 @@ function challengeHintsV76(label,big){
  return (byCategory[category]||['ideia','criação','intenção','expressão']).slice(0,5);
 }
 function rhymeHintsV76(word){
- const key=rimaKeyV76(word),exact=TROCA_RIMAS_V76[key];
+ const key=rimaKeyV76(word),exact=TROCA_RIMAS_NORM_V76[key];
  if(exact)return exact.slice(0,5);
  const family=rimasDe(word);
  if(family){const list=rimaListV76(family);if(list.length>=2)return list.slice(0,5)}
