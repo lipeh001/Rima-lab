@@ -4,7 +4,7 @@ const gradlePath=['app/build.gradle','app/build.gradle.kts'].map(x=>path.join(ro
 if(!gradlePath)throw Error('V81: Gradle ausente');
 const gradle=fs.readFileSync(gradlePath,'utf8');
 const checks=[
- ['patch V81 aplicado',html.includes('rimalab-landscape-fit-and-tempo-v81')],
+ ['patch V81 aplicado',html.includes('rimalab-landscape-fit-and-tempo-style-v81')],
  ['busca principal até 200 BPM',(html.match(/bp<=200\.001/g)||[]).length>=2],
  ['validação aceita BPM alto',html.includes('an.bpm<=200')],
  ['SoundCloud preserva BPM acima de 150',html.includes('if(b>=50&&b<=200)')],
