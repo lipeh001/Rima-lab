@@ -27,7 +27,7 @@ new=r'''function fixLandscapeList(){
  list.style.setProperty('width','calc(100% - 40px)','important');
  list.style.setProperty('max-width','none','important');
  list.style.setProperty('height','auto','important');
- list.style.setProperty('min-height','128px','important');
+ list.style.setProperty('min-height','88px','important');
  list.style.setProperty('max-height','min(34vh,190px)','important');
  list.style.setProperty('flex','1 1 auto','important');
  list.style.setProperty('flex-shrink','1','important');
@@ -61,7 +61,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   position:absolute!important;inset:4px 8px calc(108px + env(safe-area-inset-bottom,0px))!important;
   z-index:80!important;display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
-  grid-template-rows:34px minmax(170px,auto) minmax(250px,auto) 38px!important;
+  grid-template-rows:34px minmax(160px,auto) minmax(250px,auto) 38px!important;
   grid-auto-flow:row!important;gap:7px!important;
   align-content:start!important;align-items:stretch!important;justify-items:stretch!important;
   width:auto!important;min-width:0!important;max-width:none!important;
@@ -82,7 +82,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   display:flex!important;position:relative!important;inset:auto!important;transform:none!important;float:none!important;
   flex-direction:column!important;align-items:stretch!important;justify-content:center!important;
   width:100%!important;min-width:0!important;max-width:none!important;
-  height:auto!important;min-height:170px!important;max-height:none!important;
+  height:auto!important;min-height:160px!important;max-height:none!important;
   margin:0!important;padding:8px 14px!important;box-sizing:border-box!important;overflow:hidden!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .card:not(.stage) {
@@ -115,7 +115,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   display:flex!important;flex:1 1 auto!important;flex-direction:column!important;flex-wrap:nowrap!important;
   align-items:stretch!important;gap:7px!important;
   width:calc(100% - 40px)!important;min-width:0!important;max-width:none!important;
-  height:auto!important;min-height:128px!important;max-height:min(34vh,190px)!important;
+  height:auto!important;min-height:88px!important;max-height:min(34vh,190px)!important;
   margin:6px auto 10px!important;padding:8px 10px!important;box-sizing:border-box!important;
   overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;
   -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;scrollbar-width:thin!important
@@ -124,6 +124,25 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   display:flex!important;position:relative!important;flex:0 0 auto!important;flex-direction:row!important;
   align-items:center!important;width:100%!important;min-width:0!important;max-width:100%!important;
   height:auto!important;min-height:76px!important;margin:0!important;box-sizing:border-box!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .card:not(.stage) > p.mut {
+  font-size:10px!important;line-height:1.15!important;margin:0 0 1px!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > p.mut {display:none!important}
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .row {
+  min-height:32px!important;margin:0!important;gap:5px!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .row .tag,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .row button {
+  min-height:30px!important;height:32px!important;padding:4px 8px!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .rima-v29-tools,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .rima-v43-tools {
+  min-height:32px!important;margin:0 auto!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .rima-v29-tools button,
+ html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .rima-v43-tools button {
+  min-height:30px!important;height:32px!important;padding:4px 12px!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .btn.w {
   grid-column:1!important;grid-row:4!important;justify-self:stretch!important;
@@ -145,7 +164,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   set(lv,'position','absolute');set(lv,'inset','4px 8px calc(108px + env(safe-area-inset-bottom,0px))');
   set(lv,'width','auto');set(lv,'height','auto');set(lv,'max-width','none');set(lv,'max-height','none');
   set(lv,'display','grid');set(lv,'grid-template-columns','minmax(0,1fr)');
-  set(lv,'grid-template-rows','34px minmax(170px,auto) minmax(250px,auto) 38px');
+  set(lv,'grid-template-rows','34px minmax(160px,auto) minmax(250px,auto) 38px');
   set(lv,'overflow-y','auto');set(lv,'overflow-x','hidden');set(lv,'touch-action','pan-y');
   const stage=document.getElementById('stg');
   if(stage){['left','right','transform','float'].forEach(k=>stage.style.removeProperty(k));set(stage,'width','100%');set(stage,'max-width','none')}
