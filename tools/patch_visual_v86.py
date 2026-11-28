@@ -126,7 +126,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   height:auto!important;min-height:76px!important;margin:0!important;box-sizing:border-box!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) > .card:not(.stage) > p.mut {
-  font-size:10px!important;line-height:1.15!important;margin:0 0 1px!important
+  display:none!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > p.mut {display:none!important}
  html body.pl:not(.pv).rima-live-landscape #ao > #su > #lv:not([hidden]) #bq > .row {
