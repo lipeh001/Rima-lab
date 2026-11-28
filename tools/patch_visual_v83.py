@@ -32,7 +32,7 @@ new="if(b>=50&&b<=200&&!(ZS.catalogTempoHint>=50&&ZS.catalogTempoHint<=200)){ZS.
 if h.count(old)!=1: raise SystemExit('V83_FAIL: fallback BPM do SoundCloud não encontrado unicamente')
 h=h.replace(old,new,1)
 
-h=h.replace("'an7_'+k","'an8_'+k")
+h=h.replace("'an7_'+","'an8_'+")
 old="const zAnGet=(k,d)=>{let a=ZMAN[k];if(!a)try{a=JSON.parse(localStorage.getItem('an8_'+k)||'null')}catch(e){}return a&&a.bpm>0&&a.g0>=0&&(!a.dur||Math.abs(a.dur-d)<.1)?a:null};"
 new="const zAnGet=(k,d)=>{let a=ZMAN[k];if(!a||a.analysisVersion!==8)a=null;if(!a)try{a=JSON.parse(localStorage.getItem('an8_'+k)||'null')}catch(e){}return a&&a.analysisVersion===8&&a.bpm>0&&a.g0>=0&&(!a.dur||Math.abs(a.dur-d)<.1)?a:null};"
 if h.count(old)!=1: raise SystemExit('V83_FAIL: leitura do cache de análise não encontrada unicamente')
