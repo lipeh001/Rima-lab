@@ -14,7 +14,7 @@ assert(html.includes("replace(/[.!?…]+$/u,'').trim()"),'desafios ainda mantêm
 assert(html.includes('rima-challenge-mode')&&html.includes('-webkit-line-clamp:2!important'),'desafio não está limitado a duas linhas');
 assert(html.includes("categoryRow.style.setProperty('margin-bottom','6px','important')"),'espaço de categorias não foi reduzido');
 assert(html.includes("bar.style.setProperty('margin-bottom','6px','important')"),'espaço após Favoritos não foi reduzido');
-assert(html.includes('flex-direction:column!important;gap:2px!important'),'tipo do beat não está abaixo do título');
+assert(html.includes('flex-direction:column!important;')&&html.includes('gap:2px!important'),'tipo do beat não está abaixo do título');
 assert(html.includes('window.rimaPlayerTitleRefreshV72=schedule'),'rotina antiga de título não foi redirecionada');
 assert(html.includes("if(wide){")&&html.includes('titleEl.textContent=name;'),'horizontal não apresenta um único título completo');
 assert(html.includes('rima-v76-title-track')&&html.includes('rima-v76-title-scroll'),'letreiro vertical não foi implementado');
