@@ -110,6 +110,7 @@ on:
       - 'tools/patch_visual_v70.py'
       - 'tools/patch_visual_v71.py'
       - 'tools/patch_visual_v72.py'
+      - 'tools/patch_visual_v73.py'
       - 'tools/teste_visual_v22.js'
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
@@ -313,6 +314,12 @@ jobs:
       - name: Restaurar pulsação original e corrigir retomada do palco/player V72 (3.5.0)
         run: python3 tools/patch_visual_v72.py "$BUILD_DIR"
       - name: Validar V72
+        shell: bash
+        run: |
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir recuperação de erro e título do player V73 (3.5.1)
+        run: python3 tools/patch_visual_v73.py "$BUILD_DIR"
+      - name: Validar V73
         shell: bash
         run: |
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
