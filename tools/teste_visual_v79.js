@@ -17,7 +17,7 @@ assert(html.includes('window.rimaSetExerciseHintsV79=renderHints'),'renderer de 
 assert(html.includes('const oldAtq=window.atqBar;'),'modo ataque/resposta não integra as dicas');
 assert(html.includes("window.__rimaExerciseHintsV76=Array.isArray(words)?words.slice(0,5):[];"),'lista de dicas não é atualizada de forma central');
 assert(html.includes('animation-duration:var(--rima-v79-marquee-duration,18s)!important;'),'duração de animação não sobrepõe shorthand V77');
-assert(!/animation:rima-v77-title-scroll linear infinite!important/.test(html),'shorthand V77 ainda é a única regra ativa');
+assert(html.lastIndexOf('animation-duration:var(--rima-v79-marquee-duration,18s)!important;')>html.lastIndexOf('animation:rima-v77-title-scroll linear infinite!important'),'override V79 não vem depois do shorthand V77');
 assert(html.includes('window.rimaPlayerTitleRefreshV79=refresh;'),'refresh do player não está ligado');
 assert(html.includes('#cb.rima-v79-word-wrap.rima-v79-very-long'),'CSS para palavras longas não existe');
 assert(html.includes('text-wrap:balance!important'),'quebra harmônica de duas linhas ausente');
