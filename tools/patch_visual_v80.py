@@ -58,6 +58,9 @@ runtime=r'''<script id="rimalab-stage-copy-curvature-v80">
    }
   }
   groupCurveChars(wrapper);
+  const stageFont=content.length>=52?22:content.length>=38?24:content.length>=26?28:32;
+  cb.style.setProperty('font-size',stageFont+'px','important');
+  cb.style.setProperty('line-height','1.08','important');
   /* Match V25's curve cache to the normalized wrapped text so it won't replace the wrapper on the next observer pass. */
   cb.dataset.rimaCurveText=(cb.textContent||'').trim();
  }
