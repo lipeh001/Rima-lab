@@ -113,6 +113,8 @@ on:
       - 'tools/patch_visual_v73.py'
       - 'tools/patch_visual_v74.py'
       - 'tools/teste_visual_v74.js'
+      - 'tools/patch_visual_v75.py'
+      - 'tools/teste_visual_v75.js'
       - 'tools/teste_visual_v22.js'
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
@@ -331,6 +333,13 @@ jobs:
         shell: bash
         run: |
           node tools/teste_visual_v74.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir seletor horizontal, título do player e rolagem do splash V75 (3.5.3)
+        run: python3 tools/patch_visual_v75.py "$BUILD_DIR"
+      - name: Validar V75
+        shell: bash
+        run: |
+          node tools/teste_visual_v75.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
