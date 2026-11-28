@@ -53,3 +53,4 @@ for(const [label,expected,style,hint] of cases){
  if(!bpmOK||!phaseOK)process.exitCode=1;
 }
 if(!process.exitCode)console.log('V83_TEST_OK');
+
