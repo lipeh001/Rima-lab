@@ -8,7 +8,7 @@ const checks=[
  ['CSS V86 presente',html.includes('rimalab-landscape-stage-and-vertical-beat-list-v86')],
  ['runtime V86 presente',html.includes('rimalab-landscape-stage-and-list-runtime-v86')],
  ['container da etapa vira viewport integral',html.includes('#ao {')&&html.includes('width:100vw!important;height:100vh!important')],
- ['conteúdo de configuração some durante palco ativo',html.includes('#ao > #su')&&html.includes('display:none!important')],
+ ['conteúdo de configuração some durante palco ativo',html.includes('#ao > #su > .home-hero')&&html.includes('#train-step-2')&&html.includes('display:none!important')],
  ['palco e seletor usam uma única coluna',html.includes('grid-template-columns:minmax(0,1fr)!important')&&html.includes('position:absolute!important;inset:4px 8px')],
  ['palco fica antes do seletor',html.includes('grid-row:2!important')&&html.includes('grid-row:3!important')],
  ['lista vertical e com gesto pan-y',html.includes("flex-direction','column'")&&html.includes("overflow-y','auto'")&&html.includes("overflow-x','hidden'")],
