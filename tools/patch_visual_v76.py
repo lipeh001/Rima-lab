@@ -410,6 +410,13 @@ runtime = r'''<script id="rimalab-final-stage-hints-player-v76">
 })();
 </script>
 '''
+# The V75 title observer called zBarUI after every DOM update, which would
+# continuously overwrite the custom single/marquee rendering in V76.
+obsA = h.find(" const pwn=document.getElementById('pwn');")
+obsB = h.find("\n window.addEventListener('resize',()=>{if(window.rimaPlayerTitleRefreshV72)", obsA)
+if obsA < 0 or obsB < 0:
+    raise SystemExit('V76_FAIL: observador antigo do player V75 não encontrado')
+h = h[:obsA] + " // V76 owns player title mutations; disable the recursive V75 observer.\n" + h[obsB:]
 pos = h.lower().rfind('</body>')
 if pos < 0:
     raise SystemExit('V76_FAIL: </body> ausente')
