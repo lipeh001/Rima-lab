@@ -395,6 +395,13 @@ jobs:
         run: |
           node tools/teste_visual_v81.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Restaurar palco limpo e seletor vertical horizontal V82 (3.6.0)
+        run: python3 tools/patch_visual_v82.py "$BUILD_DIR"
+      - name: Validar V82
+        shell: bash
+        run: |
+          node tools/teste_visual_v82.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
