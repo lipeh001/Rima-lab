@@ -102,6 +102,7 @@ old_next="const r=Math.max(1,Math.ceil(WD.tn-cp));if(r!=WD.cs){WD.cs=r;$('#cn').
 new_next="const raw=Math.max(1,Math.ceil(WD.tn-cp)),r=DF==='norm'?Math.min(7,raw):raw;if(r!=WD.cs){WD.cs=r;$('#cn').textContent='Próxima palavra em '+r+'s'}"
 h=once(h,old_next,new_next,'contagem da próxima palavra')
 
+# V78: focused word-clock repair; no unrelated modules touched.
 # Version bump.
 m=re.search(r'\bversionCode\s*(?:=\s*)?(\d+)',g)
 if not m or m.group(1)!='97': raise SystemExit('V78_FAIL: versionCode base não é 97')
