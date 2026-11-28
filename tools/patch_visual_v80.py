@@ -71,6 +71,13 @@ runtime=r'''<script id="rimalab-stage-copy-curvature-v80">
  }
  const observer=new MutationObserver(schedule);
  observer.observe(cb,{childList:true,subtree:true,characterData:true});
+ const fontObserver=new MutationObserver(()=>{
+  if(!cb.classList.contains('rima-v79-word-wrap'))return;
+  const len=(cb.textContent||'').trim().length;
+  const desired=(len>=52?22:len>=38?24:len>=26?28:32)+'px';
+  if(cb.style.getPropertyValue('font-size')!==desired)cb.style.setProperty('font-size',desired,'important');
+ });
+ fontObserver.observe(cb,{attributes:true,attributeFilter:['style']});
  const oldWord=window.wWord;
  if(typeof oldWord==='function'&&!oldWord.__rimaV80Stage){
   const wrapped=function(){const out=oldWord.apply(this,arguments);schedule();return out};
