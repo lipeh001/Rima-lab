@@ -22,8 +22,10 @@ count=h.count('rimaHintsV76(')
 if count!=3: raise SystemExit(f'V79_FAIL: chamadas do helper com typo: {count}, esperado 3')
 h=h.replace('rimaHintsV76(','rhymeHintsV76(')
 
-# Remove the old V76 observer: its private `on` flag could overwrite the new shared toggle state.
-old_observer=\"new MutationObserver(()=>{show();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}).observe($('#cb'),{childList:true,characterData:true,subtree:true});\"\nh=once(h,old_observer,\"/* V79 central renderer replaces the legacy observer */\",'observer antigo de dicas')\n
+# Remove the old V76 observer: its private on/off flag could overwrite the shared toggle.
+old_observer = "new MutationObserver(()=>{show();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}).observe($('#cb'),{childList:true,characterData:true,subtree:true});"
+h=once(h,old_observer,"/* V79 central renderer replaces the legacy observer */",'observer antigo de dicas')
+
 # Starting training from an already-playing preview reset the audio to zero,
 # but returned without re-arming the V72 word clock. Paused previews were also
 # excluded from this branch in V77, so they resumed from an arbitrary position.
