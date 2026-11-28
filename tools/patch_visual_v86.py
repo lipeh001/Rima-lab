@@ -49,11 +49,16 @@ h=h[:m.start()]+new+h[m.end():]
 css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
 /* V86: live landscape contains only the stage and its beat selector. */
 @media (orientation:landscape) and (max-height:850px) {
+ html body.pl:not(.pv).rima-live-landscape #ao {
+  position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+  z-index:79!important;overflow:visible!important;box-sizing:border-box!important
+ }
  html body.pl:not(.pv).rima-live-landscape #ao > #su {
   display:none!important;visibility:hidden!important
  }
  html body.pl:not(.pv).rima-live-landscape #ao > #lv:not([hidden]) {
-  position:fixed!important;inset:4px 8px calc(108px + env(safe-area-inset-bottom,0px))!important;
+  position:absolute!important;inset:4px 8px calc(108px + env(safe-area-inset-bottom,0px))!important;
   z-index:80!important;display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
   grid-template-rows:34px minmax(170px,auto) minmax(250px,auto) 38px!important;
@@ -137,7 +142,7 @@ css=r'''<style id="rimalab-landscape-stage-and-vertical-beat-list-v86">
   const su=document.querySelector('#ao > #su');
   if(su){su.style.setProperty('display','none','important');su.setAttribute('aria-hidden','true')}
   const set=(el,k,v)=>el&&el.style.setProperty(k,v,'important');
-  set(lv,'position','fixed');set(lv,'inset','4px 8px calc(108px + env(safe-area-inset-bottom,0px))');
+  set(lv,'position','absolute');set(lv,'inset','4px 8px calc(108px + env(safe-area-inset-bottom,0px))');
   set(lv,'width','auto');set(lv,'height','auto');set(lv,'max-width','none');set(lv,'max-height','none');
   set(lv,'display','grid');set(lv,'grid-template-columns','minmax(0,1fr)');
   set(lv,'grid-template-rows','34px minmax(170px,auto) minmax(250px,auto) 38px');
