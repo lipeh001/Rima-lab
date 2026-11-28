@@ -13,6 +13,7 @@ assert(html.includes('new MutationObserver(schedule)'),'palco não acompanha mut
 assert(html.includes('setTimeout(()=>{pending=false;try{apply()}'),'reaplicação do palco não espera o observador de curva legado');
 assert(html.includes('cb.dataset.rimaCurveText=(cb.textContent||\'\').trim();'),'cache da curva V25 não é sincronizado com o wrapper longo');
 assert(html.includes("const stageFont=content.length>=52?22:content.length>=38?24:content.length>=26?28:32;"),'fonte proporcional para textos longos não foi aplicada após o calibrador antigo');
+assert(html.includes('const fontObserver=new MutationObserver(()=>{'),'fonte longa não é protegida contra o recalibrador V31');
 assert(html.includes('text-wrap:balance!important'),'texto não usa quebra equilibrada');
 assert(html.includes('.rima-v79-word-token'),'CSS para quebra entre palavras ausente');
 assert(html.includes('.rima-curve-char{')&&html.includes('display:inline-block!important;white-space:normal!important'),'animação por caractere não é preservada com quebra');
