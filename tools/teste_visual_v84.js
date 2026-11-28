@@ -19,3 +19,4 @@ const checks=[
 for(const [label,ok] of checks){console.log((ok?'PASS ':'FAIL ')+label);if(!ok)process.exitCode=1}
 if(process.exitCode)process.exit(1);
 console.log('V84_TEST_OK: engine and player restored; only horizontal stage layout changed');
+
