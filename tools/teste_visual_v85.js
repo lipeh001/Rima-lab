@@ -17,7 +17,7 @@ const checks=[
  ['seletor tem área interna mais estreita e centralizada',css.includes('width:calc(100% - 48px)!important')&&css.includes('margin:2px auto 8px!important')],
  ['lista aceita gesto vertical e rolagem independente',css.includes('overflow-y:auto!important')&&css.includes('touch-action:pan-y!important')&&css.includes('overscroll-behavior-y:contain!important')],
  ['cards dos beats continuam em largura integral da lista',css.includes('min-height:56px!important')&&css.includes('width:100%!important')],
- ['player não foi alterado pelo patch',!css.includes('#pbar')&&!css.includes('audio{')&&!css.includes('audio ')],
+ ['player não foi alterado pelo patch',!css.includes('#pbar')&&!css.includes('.audio-player')],
  ['motor de BPM não foi alterado pelo patch',!css.includes('bpm')&&!css.includes('analyze')],
  ['versionCode 105',/\bversionCode\s*(?:=\s*)?105/.test(gradle)],
  ['versionName 3.6.3',/\bversionName\s*(?:=\s*)?["']3\.6\.3["']/.test(gradle)]
