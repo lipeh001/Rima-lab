@@ -140,7 +140,7 @@ runtime=r'''<script id="rimalab-regression-integration-v79">
    if(cb){
     const content=(cb.textContent||'').trim();
     const challenge=typeof mode!=='undefined'&&mode==='des';
-    const wrap=challenge||content.length>=19||(content.length>=16&&/\s/.test(content));
+    const wrap=challenge||content.length>=17||cb.scrollWidth>cb.clientWidth+8||(content.length>=15&&/\s/.test(content));
     cb.classList.toggle('rima-v79-word-wrap',wrap);
     cb.classList.toggle('rima-v79-very-long',content.length>=34);
     if(wrap){
