@@ -21,3 +21,4 @@ const checks=[
 ];
 for(const [label,ok] of checks){console.log((ok?'PASS ':'FAIL ')+label);if(!ok)process.exitCode=1}
 if(!process.exitCode)console.log('V82_TEST_OK');
+
