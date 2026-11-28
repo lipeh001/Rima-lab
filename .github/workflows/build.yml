@@ -402,6 +402,13 @@ jobs:
         run: |
           node tools/teste_visual_v82.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir viewport horizontal e BPM por beat V83 (3.6.1)
+        run: python3 tools/patch_visual_v83.py "$BUILD_DIR"
+      - name: Validar layout e precisão do detector V83
+        shell: bash
+        run: |
+          node tools/teste_visual_v83.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
