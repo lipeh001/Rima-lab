@@ -537,3 +537,5 @@ jobs:
 # V85 horizontal page-scroll build trigger
 
 # V85 regression test assertion refresh
+
+# V86 landscape stage and vertical list final build trigger
