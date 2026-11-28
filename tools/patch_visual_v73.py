@@ -32,7 +32,7 @@ h=h.replace(old,new,1)
 # Refresh title/genre even when the selection changes after an error while
 # playback is stopped (zSwap only refreshes the bar while play===true).
 old="pk();requestAnimationFrame(()=>{try{pk()}catch(e){}})}\nfunction zFile(i)"
-new="pk();requestAnimationFrame(()=>{try{pk()}catch(e){}});try{zBarUI()}catch(e){}}\\nfunction zFile(i)"
+new="pk();requestAnimationFrame(()=>{try{pk()}catch(e){}});try{zBarUI()}catch(e){}}\nfunction zFile(i)"
 if h.count(old)!=1: raise SystemExit('V73_FAIL: final de zLP não encontrado unicamente')
 h=h.replace(old,new,1)
 
@@ -67,7 +67,7 @@ css=r'''<style id="rimalab-selection-recovery-player-favorites-v73">
 </style>'''
 pos=h.lower().rfind('</body>')
 if pos<0: raise SystemExit('V73_FAIL: </body> ausente')
-h=h[:pos]+css+'\\n'+h[pos:]
+h=h[:pos]+css+'\n'+h[pos:]
 
 m=re.search(r'\bversionCode\s*(?:=\s*)?(\d+)',g)
 if not m or m.group(1)!='92': raise SystemExit('V73_FAIL: versionCode base não é 92')
