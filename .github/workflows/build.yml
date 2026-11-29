@@ -129,6 +129,8 @@ on:
       - 'tools/teste_visual_v81.js'
       - 'tools/patch_visual_v86.py'
       - 'tools/teste_visual_v86.js'
+      - 'tools/patch_ux_v87.py'
+      - 'tools/teste_ux_v87.js'
       - 'tools/teste_visual_v22.js'
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
@@ -431,6 +433,13 @@ jobs:
         shell: bash
         run: |
           node tools/teste_visual_v86.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Estabilizar fila, troca automática, favoritos e cache de áudio V87 (3.6.5)
+        run: python3 tools/patch_ux_v87.py "$BUILD_DIR"
+      - name: Testes funcionais V87 de fila, repetição, favoritos e transições
+        shell: bash
+        run: |
+          node tools/teste_ux_v87.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Exportar HTML e catálogo para revisão
         run: |
