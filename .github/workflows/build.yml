@@ -1,4 +1,7 @@
 name: Build APK # V54 lexical catalog access fix 2026-11-27
+permissions:
+  contents: read
+  actions: read
 on:
   workflow_dispatch:
   push:
@@ -162,6 +165,28 @@ jobs:
           test -f "$HTML_FILE"
           node tools/fix_tela_treino.js "$HTML_FILE"
           python3 tools/patch_runtime.py "$BUILD_DIR"
+      - name: Recuperar catálogo validado do último build caso a origem esteja offline
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          SEED="$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json"
+          if [ -s "$SEED" ] && node -e 'const j=require(process.argv[1]);for(const k of ["Boom bap","Trap","Drill"])if(!Array.isArray(j.catalogs?.[k])||j.catalogs[k].length!==({"Boom bap":88,"Trap":77,"Drill":74}[k]))process.exit(1)' "$SEED"; then
+            echo "Catálogo local já validado."
+            exit 0
+          fi
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          RUNS="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/actions/workflows/build.yml/runs?status=success&per_page=12")"
+          RUN_ID="$(python3 -c 'import json,sys; a=json.load(sys.stdin).get("workflow_runs",[]); print(next((str(x["id"]) for x in a if str(x.get("id"))!=sys.argv[1]),""))' "$GITHUB_RUN_ID" <<< "$RUNS")"
+          if [ -z "$RUN_ID" ]; then echo "Nenhum build anterior disponível para recuperar o catálogo."; exit 0; fi
+          ARTS="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/actions/runs/$RUN_ID/artifacts")"
+          ART_ID="$(python3 -c 'import json,sys; a=json.load(sys.stdin).get("artifacts",[]); print(next((str(x["id"]) for x in a if x.get("name")=="RimaLab-review" and not x.get("expired")), ""))' <<< "$ARTS")"
+          if [ -z "$ART_ID" ]; then echo "Build anterior sem snapshot do catálogo; a busca online continuará."; exit 0; fi
+          mkdir -p "$(dirname "$SEED")"
+          curl -fLsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/actions/artifacts/$ART_ID/zip" -o "$RUNNER_TEMP/rimalab-review.zip"
+          unzip -p "$RUNNER_TEMP/rimalab-review.zip" catalog-seed.json > "$SEED"
+          node -e 'const j=require(process.argv[1]);for(const k of ["Boom bap","Trap","Drill"])if(!Array.isArray(j.catalogs?.[k])||j.catalogs[k].length!==({"Boom bap":88,"Trap":77,"Drill":74}[k]))process.exit(1)' "$SEED"
+          echo "Snapshot anterior válido 88/77/74 restaurado como fallback offline."
       - name: Buscar catálogo ampliado de instrumentais reais (88 Boom bap, 77 Trap, 74 Drill)
         shell: bash
         run: |
