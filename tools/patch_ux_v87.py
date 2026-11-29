@@ -108,8 +108,10 @@ new="""  function startFavorites(k){
    const rows=(ZLIB[cat]&&ZLIB[cat][1])||[];
    const selected=rows[index],selectedKey=selected?keyOf(selected):String(ZS&&ZS.key||'');
    const all=tracks().filter(t=>t.cat===cat);queue=uniqueTracks(all);queueKind='category';
-   if(!queue.length){queue=null;qIndex=0;syncQueueButtons();return}
-   const i=queue.findIndex(t=>t.key===selectedKey);playAt(i<0?0:i);
+   if(!queue.length){queue=null;qIndex=0;queueKind='';syncQueueButtons();return}
+   qIndex=queue.findIndex(t=>t.key===selectedKey);
+   if(qIndex<0)qIndex=0;
+   syncQueueButtons();
   }"""
 if v.count(old)!=1: raise SystemExit('V87_FAIL: startFavorites/startCategory não encontrados')
 v=v.replace(old,new,1)
