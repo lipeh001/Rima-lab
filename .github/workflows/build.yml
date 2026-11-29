@@ -168,7 +168,7 @@ jobs:
       - name: Recuperar catálogo validado do último build caso a origem esteja offline
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           SEED="$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json"
           if [ -s "$SEED" ] && node -e 'const j=require(process.argv[1]);for(const k of ["Boom bap","Trap","Drill"])if(!Array.isArray(j.catalogs?.[k])||j.catalogs[k].length!==({"Boom bap":88,"Trap":77,"Drill":74}[k]))process.exit(1)' "$SEED"; then
