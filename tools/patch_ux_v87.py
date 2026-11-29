@@ -10,6 +10,25 @@ if 'rimalab-interaction-transition-cache-v87' in h: raise SystemExit('V87_FAIL: 
 if 'rimalab-final-landscape-stack-and-clean-stage-v82' not in h and 'rimalab-horizontal-page-scroll-and-touch-gutter-v85' not in h:
  raise SystemExit('V87_FAIL: base do app desconhecida')
 
+# Patch zLocLoad at build time: keep its closure/native pipeline intact (no runtime eval).
+load_start=h.find('function zLocLoad(')
+load_end=h.find('\n/* lembra onde você parou',load_start)
+if load_start<0 or load_end<0: raise SystemExit('V87_FAIL: zLocLoad source boundaries not found')
+load=h[load_start:load_end]
+old_timeout="const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));"
+new_timeout="const makeTimeout=()=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));"
+if load.count(old_timeout)!=1: raise SystemExit('V87_FAIL: zLocLoad timeout not unique')
+load=load.replace(old_timeout,new_timeout,1)
+old_accept="decoded=1;ZS.loadingAudio=0;"
+new_accept="decoded=1;ZS.loadingAudio=0;if(ck&&window.__rimaDecodedPutV87)window.__rimaDecodedPutV87(ck,buf);"
+if load.count(old_accept)!=1: raise SystemExit('V87_FAIL: zLocLoad accept point not unique')
+load=load.replace(old_accept,new_accept,1)
+old_race="Promise.race([Promise.resolve().then(get),timeout]).then(ab=>ctx.decodeAudioData(ab)).then(accept).catch(fail)"
+new_race="const hot=ck&&window.__rimaDecodedGetV87?window.__rimaDecodedGetV87(ck):null;const inflight=ck&&window.__rimaDecodedAwaitV87?window.__rimaDecodedAwaitV87(ck):null;if(hot)Promise.resolve(hot).then(accept).catch(fail);else if(inflight)Promise.race([inflight,makeTimeout()]).then(accept).catch(fail);else Promise.race([Promise.resolve().then(get),makeTimeout()]).then(ab=>ctx.decodeAudioData(ab)).then(accept).catch(fail)"
+if load.count(old_race)!=1: raise SystemExit('V87_FAIL: zLocLoad audio race not unique')
+load=load.replace(old_race,new_race,1)
+h=h[:load_start]+load+h[load_end:]
+
 # Patch only the V41 queue manager. Stable track IDs are re-resolved against the
 # current catalog whenever the queue is advanced, so a background catalog refresh
 # cannot make an old array index point at a different beat.
@@ -248,24 +267,27 @@ runtime=r'''<script id="rimalab-interaction-transition-cache-v87">
  window.__rimaDecodedGetV87=getDecoded;
  window.__rimaDecodedAwaitV87=key=>pending.get(String(key||''))||null;
 
- // Reuse an already decoded AudioBuffer; otherwise join the in-flight preload
- // before starting another native download/decode operation.
- const loadSource=String(zLocLoad);
- if(!loadSource.includes("window.__rimaDecodedGetV87")){
-  const oldTimeout="const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));";
-  const newTimeout="const makeTimeout=()=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));";
-  if(loadSource.includes(oldTimeout)){
-   const replacement=loadSource.replace(oldTimeout,newTimeout).replace(
-    "decoded=1;ZS.loadingAudio=0;",
-    "decoded=1;ZS.loadingAudio=0;if(ck&&window.__rimaDecodedPutV87)window.__rimaDecodedPutV87(ck,buf);"
-   ).replace(
-    "Promise.race([Promise.resolve().then(get),timeout]).then(ab=>ctx.decodeAudioData(ab)).then(accept).catch(fail)",
-    "const hot=ck&&window.__rimaDecodedGetV87?window.__rimaDecodedGetV87(ck):null;const inflight=ck&&window.__rimaDecodedAwaitV87?window.__rimaDecodedAwaitV87(ck):null;if(hot)Promise.resolve(hot).then(accept).catch(fail);else if(inflight)Promise.race([inflight,makeTimeout()]).then(accept).catch(fail);else Promise.race([Promise.resolve().then(get),makeTimeout()]).then(ab=>ctx.decodeAudioData(ab)).then(accept).catch(fail)"
-   );
-   if(replacement===loadSource||!replacement.includes("window.__rimaDecodedPutV87(ck,buf)")||!replacement.includes("window.__rimaDecodedGetV87(ck)"))throw new Error('V87: não consegui integrar cache no zLocLoad');
-   window.zLocLoad=eval('('+replacement+')');
-  }else throw new Error('V87: timeout original do zLocLoad não encontrado');
+ // Reuse an already decoded AudioBuffer while preserving the original zLocLoad scope.
+ const decoded=new Map(),pending=new Map();let decodedBytes=0,prefetchBusy=null,pendingStageKey='';
+ const MAX_BYTES=40*1024*1024,MAX_ITEMS=2;
+ function putDecoded(key,buffer){
+  key=String(key||'');if(!key||!buffer||!(buffer.duration>0))return;
+  const bytes=(buffer.length||0)*(buffer.numberOfChannels||1)*4;
+  if(bytes>MAX_BYTES)return;
+  if(decoded.has(key)){decodedBytes-=decoded.get(key).bytes;decoded.delete(key)}
+  while(decoded.size>=MAX_ITEMS||decodedBytes+bytes>MAX_BYTES){
+   const first=decoded.keys().next().value;if(!first)break;
+   decodedBytes-=decoded.get(first).bytes;decoded.delete(first);
+  }
+  decoded.set(key,{buffer,bytes,at:Date.now()});decodedBytes+=bytes;
  }
+ function getDecoded(key){
+  key=String(key||'');const entry=decoded.get(key);if(!entry)return null;
+  decoded.delete(key);decoded.set(key,entry);return entry.buffer;
+ }
+ window.__rimaDecodedPutV87=putDecoded;
+ window.__rimaDecodedGetV87=getDecoded;
+ window.__rimaDecodedAwaitV87=key=>pending.get(String(key||''))||null;
 
  // Tell the user that the next track is being prepared. The stage is reset only
  // after the selected beat has actually been decoded and its grid has been set.
@@ -320,8 +342,7 @@ runtime=r'''<script id="rimalab-interaction-transition-cache-v87">
   try{
    ZS.s=next.category;ZS.i=index;ZS.k='lib';ZS.tab='lib';ZS.key=String(next.key);
    ZS.src=row[0];ZS.lid=row[7]||'';ZS.name=String(row[1]||'Beat');
-   const trackHint=Number(row[11])>=50&&Number(row[11])<=200?Number(row[11]):(Number(row[2])>=50&&Number(row[2])<=200?Number(row[2]):0);
-   ZS.b0=trackHint||ZLIB[next.category][0];ZS.bpm=ZS.b0;ZS.off=Number(row[3])||0;ZS.adj=0;
+   ZS.b0=Number(row[2])||ZLIB[next.category][0];ZS.bpm=ZS.b0;ZS.off=Number(row[3])||0;ZS.adj=0;
    request=window.zBeatGet();
   }catch(e){request=Promise.reject(e)}
   finally{Object.assign(ZS,saved)}
@@ -333,7 +354,7 @@ runtime=r'''<script id="rimalab-interaction-transition-cache-v87">
   }).then(buffer=>{
    putDecoded(next.key,buffer);
    try{
-    const hint=Number(row[11])>=50&&Number(row[11])<=200?Number(row[11]):(Number(row[2])>=50&&Number(row[2])<=200?Number(row[2]):ZLIB[next.category][0]);
+    const hint=Number(row[2])||ZLIB[next.category][0];
     if(typeof zAnGet==='function'&&!zAnGet(next.key,buffer.duration)&&typeof zAnalyzeAsync==='function'&&typeof zAnPut==='function'){
      zAnalyzeAsync(buffer,hint,an=>{if(an)try{zAnPut(next.key,an,buffer.duration,'preloaded')}catch(_){}});
     }
