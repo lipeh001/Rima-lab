@@ -1,0 +1,4 @@
+Rima Lab 3.6.5 — catálogo validado para auditoria
+Catálogo pré-carregado: 88 Boom bap, 77 Trap e 74 Drill.
+Seed preservado do artefato de revisão da build 3.6.4, validado por estrutura e categoria.
+Os testes Chromium usam fixtures; não simulam licenças, rede Jamendo ou reprodução nativa.

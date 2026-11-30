@@ -77,9 +77,16 @@ async function waitFor(page, fn, arg, label, timeout) {
   await page.waitForFunction(fn, arg, { timeout: timeout || 9000 });
   return label || 'condition';
 }
+async function settleLayout(page) {
+  await page.evaluate(() => {
+    if (typeof window.rimaV91RefreshLiveLandscape === 'function') window.rimaV91RefreshLiveLandscape();
+  });
+  await page.waitForTimeout(650);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
 function makeWave() {
   // Keep the fixture long enough for the app's two-beat pre-roll and player seeks.
-  const samples = 44100 * 20;
+  const samples = 44100 * 120;
   const buffer = new ArrayBuffer(44 + samples * 2);
   const view = new DataView(buffer);
   const str = (offset, value) => {
@@ -116,7 +123,7 @@ const fixtureBootstrap = [
   'get length(){return store.size;}',
   '}});',
   'window.__auditNative={downloads:[],localReads:[],mediaStates:[],searchCalls:[]};',
-  'function makeWav(){const n=44100*20,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};s(0,"RIFF");v.setUint32(4,36+n*2,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,n*2,true);return b;}',
+  'function makeWav(){const n=44100*120,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};s(0,"RIFF");v.setUint32(4,36+n*2,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,n*2,true);return b;}',
   'const audio=makeWav();',
   'const originalFetch=window.fetch.bind(window);',
   'window.fetch=function(input,init){const url=typeof input==="string"?input:(input&&input.url)||"";if(url.indexOf("dl/")===0||url.indexOf("/dl/")>=0){window.__auditNative.localReads.push({url:url,at:performance.now()});return Promise.resolve(new Response(audio.slice(0),{status:200,headers:{"Content-Type":"audio/wav"}}));}if(navigator.onLine===false)return Promise.reject(new TypeError("offline fixture: request de rede bloqueada"));return originalFetch(input,init);};',
@@ -178,6 +185,9 @@ async function inspectVisual(page, label) {
     const nav = document.querySelector('nav');
     const navRect = visible(nav) ? rect(nav) : null;
     const stageRect = visible(stage) ? rect(stage) : null;
+    const selector = document.querySelector('#lv:not([hidden]) > .card:not(.stage)');
+    const selectorRect = visible(selector) ? rect(selector) : null;
+    const stageSelectorOverlap = !!(stageRect && selectorRect && Math.min(stageRect.right, selectorRect.right) > Math.max(stageRect.x, selectorRect.x) + 2 && Math.min(stageRect.bottom, selectorRect.bottom) > Math.max(stageRect.y, selectorRect.y) + 2);
     const wordRect = visible(word) ? rect(word) : null;
     const playerRect = playerVisible ? rect(player) : null;
     const wordOverflow = !!(visible(word) && word.scrollWidth > word.clientWidth + 2);
@@ -189,6 +199,8 @@ async function inspectVisual(page, label) {
       document: { clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth, bodyScrollWidth: document.body.scrollWidth },
       horizontalOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
       stage: stageRect,
+      selector: selectorRect,
+      stageSelectorOverlap: stageSelectorOverlap,
       word: wordRect,
       hints: hints ? rect(hints) : null,
       hintsVisible: hintVisible,
@@ -222,6 +234,7 @@ async function inspectVisual(page, label) {
   if (result.stage && (result.stage.width < 180 || result.stage.height < 120)) defects.push('palco com dimensões insuficientes');
   if (result.stage && (result.stage.x < -1 || result.stage.right > result.viewport.width + 2)) defects.push('palco cortado horizontalmente');
   if (result.word && result.wordOverflow) defects.push('palavra principal transbordando sua área');
+  if (result.stageSelectorOverlap) defects.push('palco sobrepondo selector de beats');
   if (result.playerVisible) {
     if (result.player.width < Math.min(250, result.viewport.width - 16)) defects.push('player estreito demais');
     if (result.player.x < -1 || result.player.right > result.viewport.width + 2) defects.push('player fora da viewport');
@@ -308,6 +321,75 @@ async function selectTrack(page, rootSelector, index, actions, label, visual, er
   actions.push({ action: label, result: 'selection-state-confirmed', beat: title, visualHighlight: visualSelected });
   return { row: row, title: title, visualSelected: visualSelected };
 }
+async function verifyLandscapeHitTargets(page, category, originalViewport, actions, visual, persona) {
+  if (originalViewport.width <= originalViewport.height) await page.setViewportSize({ width: 852, height: 393 });
+  await settleLayout(page);
+  const snapshot = await page.evaluate(categoryName => {
+    const rect = el => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+    };
+    const visible = el => {
+      if (!el) return false;
+      const s = getComputedStyle(el), r = el.getBoundingClientRect();
+      return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) !== 0 && r.width > 0 && r.height > 0;
+    };
+    const hit = el => {
+      if (!el || !visible(el)) return { ok: false, target: null, hit: null };
+      const r = el.getBoundingClientRect();
+      const node = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { ok: !!node && (node === el || el.contains(node)), target: el.id || el.className || el.textContent, hit: node ? node.id || node.className || node.tagName : null };
+    };
+    const stage = document.querySelector('#lv:not([hidden]) #stg');
+    const selector = document.querySelector('#lv:not([hidden]) > .card:not(.stage)');
+    const hint = document.querySelector('#rmt');
+    const chips = Array.from(document.querySelectorAll('#bq .row .tag.chip'));
+    const categoryChip = chips.find(el => String(el.textContent || '').includes(categoryName));
+    const stageRect = rect(stage), selectorRect = rect(selector);
+    const overlap = !!(stageRect && selectorRect && Math.min(stageRect.right, selectorRect.right) > Math.max(stageRect.x, selectorRect.x) + 2 && Math.min(stageRect.bottom, selectorRect.bottom) > Math.max(stageRect.y, selectorRect.y) + 2);
+    const nav = document.querySelector('nav');
+    return {
+      viewport: { width: innerWidth, height: innerHeight },
+      landscape: innerWidth > innerHeight,
+      bodyHasV91: document.body.classList.contains('rima-live-landscape') && typeof window.rimaV91RefreshLiveLandscape === 'function',
+      stage: stageRect,
+      selector: selectorRect,
+      stageSelectorOverlap: overlap,
+      hintVisible: visible(hint),
+      hintHit: hit(hint),
+      categoryVisible: visible(categoryChip),
+      categoryHit: hit(categoryChip),
+      navVisible: visible(nav)
+    };
+  }, category);
+  assertOk(snapshot.landscape && snapshot.bodyHasV91, 'V89/V90: runtime V91 não assumiu o layout horizontal. ' + JSON.stringify(snapshot));
+  assertOk(snapshot.hintVisible && snapshot.hintHit.ok, 'V89: centro do botão de dica não recebe o toque real. ' + JSON.stringify(snapshot));
+  assertOk(snapshot.categoryVisible && snapshot.categoryHit.ok, 'V90: centro do seletor de categoria não recebe o toque real. ' + JSON.stringify(snapshot));
+  assertOk(!snapshot.stageSelectorOverlap, 'V90: palco e seletor ainda se sobrepõem. ' + JSON.stringify(snapshot));
+  assertOk(!snapshot.navVisible, 'V91: navegação inferior ainda compete com o player no palco horizontal. ' + JSON.stringify(snapshot));
+  const hint = page.locator('#rmt');
+  await hint.click({ timeout: 7000 });
+  await waitFor(page, () => !!document.querySelector('#rmt')?.classList.contains('on'), null, 'landscape-hint-hit-confirmed', 4000);
+  await hint.click({ timeout: 7000 });
+  await waitFor(page, () => !document.querySelector('#rmt')?.classList.contains('on'), null, 'landscape-hint-restored', 4000);
+  const otherCategory = CATEGORIES[(CATEGORIES.indexOf(category) + 1) % CATEGORIES.length];
+  await page.locator('#bq .row .tag.chip').filter({ hasText: otherCategory }).first().click({ timeout: 7000 });
+  await waitFor(page, name => !!window.ZS && window.ZS.s === name && document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, otherCategory, 'landscape-category-hit-confirmed', 8000);
+  await page.locator('#bq .row .tag.chip').filter({ hasText: category }).first().click({ timeout: 7000 });
+  await waitFor(page, name => !!window.ZS && window.ZS.s === name && document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, category, 'landscape-category-restored', 8000);
+  actions.push({ action: 'landscape:hit-targets-v89-v90', result: 'passed', hintHit: snapshot.hintHit, categoryHit: snapshot.categoryHit });
+  actions.push({ action: 'landscape:selector-columns-isolated', result: 'passed', geometry: snapshot });
+  visual.push(Object.assign({ label: 'landscape-v89-v90-hit-targets' }, snapshot));
+  const file = path.join(screenshotDir, 'persona-' + String(persona.bot).padStart(2, '0') + '-landscape-hit-targets.png');
+  await page.screenshot({ path: file, animations: 'disabled', fullPage: false });
+  persona.screenshots.push(path.basename(file));
+  if (originalViewport.width <= originalViewport.height) {
+    await page.setViewportSize(originalViewport);
+    await settleLayout(page);
+  }
+}
+
 async function addFavorite(page, row, actions, label) {
   let heart = row.locator('[data-rima-fav]').first();
   if (!(await heart.count())) heart = row.locator('.rima-v29-fav').first();
@@ -352,6 +434,7 @@ async function runPersona(browser, bot, globalCounters) {
   const visualDefects = [];
   const simulatorFailures = [];
   const appFailures = [];
+  const testHarnessFailures = [];
   const actions = [];
   const screenshots = [];
   const visual = [];
@@ -370,6 +453,7 @@ async function runPersona(browser, bot, globalCounters) {
     visualDefects: visualDefects,
     simulatorFailures: simulatorFailures,
     appFailures: appFailures,
+    testHarnessFailures: testHarnessFailures,
     ok: false
   };
   page.on('pageerror', error => errors.push({ type: 'pageerror', message: String(error) }));
@@ -602,7 +686,7 @@ async function runPersona(browser, bot, globalCounters) {
         !!box && box.children.length > 0 && String(box.textContent || '').trim().length > 0;
     }, null, { timeout: 5000 });
     const hintContent = cleanText(await page.locator('#rm').innerText().catch(() => ''));
-    assertOk(hintContent.length > 0, 'Dicas: a chave ligou, mas nenhum conteúdo de rima foi exibido.');
+    assertOk(hintContent.length > 0, 'APP_DEFECT:HINTS: a chave ligou, mas nenhum conteúdo de rima foi exibido.');
     const hintSnapshot = await page.evaluate(() => {
       const box = document.querySelector('#rm'), stage = document.querySelector('#stg');
       const rect = element => { if (!element) return null; const r=element.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}; };
@@ -624,21 +708,23 @@ async function runPersona(browser, bot, globalCounters) {
     }, null, { timeout: 5000 });
     actions.push({ action: 'hints:disable', result: 'disabled' });
 
+    await settleLayout(page);
     const stageVisual = await inspectVisual(page, 'live-stage-before-rotation');
     visual.push(stageVisual);
     await capture(page, bot, 'stage', persona);
     const nextViewport = wide ? { width: 393, height: 852 } : { width: 852, height: 393 };
     await page.setViewportSize(nextViewport);
-    await page.waitForTimeout(180);
+    await settleLayout(page);
     assertOk(await page.locator('#lv #stg').isVisible(), 'Orientação: palco desapareceu ao girar a tela.');
     const rotatedVisual = await inspectVisual(page, 'live-stage-after-rotation');
     visual.push(rotatedVisual);
     await page.screenshot({ path: path.join(screenshotDir, 'persona-' + String(bot).padStart(2, '0') + '-rotated.png'), animations: 'disabled', fullPage: false });
     screenshots.push('persona-' + String(bot).padStart(2, '0') + '-rotated.png');
     await page.setViewportSize(viewport);
-    await page.waitForTimeout(180);
+    await settleLayout(page);
     assertOk(await page.locator('#lv #stg').isVisible(), 'Orientação: palco não retornou ao viewport original.');
     actions.push({ action: 'orientation:portrait-landscape-roundtrip', result: 'passed' });
+    await verifyLandscapeHitTargets(page, category, viewport, actions, visual, persona);
 
     // Favorites list in the live selector must synchronize with setup.
     const stageFavoriteToggle = page.locator('#bq .rima-v43-toggle').first();
@@ -667,6 +753,11 @@ async function runPersona(browser, bot, globalCounters) {
     const player = page.locator('#pbar');
     await waitVisible(page, '#pbar #pwb', 'player play/pause after live-stage offline playback');
     assertOk(await player.locator('#pwsh').isVisible() && await player.locator('#pwrp').isVisible(), 'Player: shuffle/repeat não estão visíveis no palco ao vivo.');
+    await settleLayout(page);
+    const offlinePlayerVisual = await inspectVisual(page, 'player-visible-after-offline-playback');
+    visual.push(offlinePlayerVisual);
+    actions.push({ action: 'player:visible-after-offline-playback', result: 'visible', geometry: offlinePlayerVisual.player });
+    await capture(page, bot, 'player-visible', persona);
     await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
     const favoritePlayerTitle = await page.locator('#pwn').innerText();
     await player.locator('#pwsh').click({ timeout: 7000 });
@@ -707,7 +798,11 @@ async function runPersona(browser, bot, globalCounters) {
     await waitFor(page, () => document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, null, 'stage-category-loaded', 8000);
     const stageRowCount = await page.locator('#bq .bsl .bi').count();
     await selectTrack(page, '#bq', Math.min(2, stageRowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
-    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
+    actions.push({ action: 'playlist:category-queue-start', result: 'selected', category: category });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 }).catch(async error => {
+      const diagnostic = await page.evaluate(() => ({ bodyClass: document.body.className, playerDisplay: getComputedStyle(document.querySelector('#pbar')).display, playerRect: (() => { const r=document.querySelector('#pbar').getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(), playing: typeof play !== 'undefined' ? !!play : null, playerPlaying: typeof zPL !== 'undefined' ? !!zPL : null, currentTrack: window.ZS ? {key:ZS.key,name:ZS.name,category:ZS.s} : null }));
+      throw new Error('APP_DEFECT:PLAYER_CATEGORY_QUEUE: player oculto após selecionar a fila da categoria. Diagnóstico: ' + JSON.stringify(diagnostic) + '; ' + String(error.message || error));
+    });
     const categoryTitle = await page.locator('#pwn').innerText();
     const categoryShuffle = player.locator('#pwsh');
     if (await categoryShuffle.evaluate(el => el.classList.contains('on'))) await categoryShuffle.click({ timeout: 7000 });
@@ -719,7 +814,7 @@ async function runPersona(browser, bot, globalCounters) {
     assertOk(normalizeTitle(categoryNextTitle) !== normalizeTitle(categoryTitle), 'Shuffle de categoria não avançou para outra faixa. Antes=' + categoryTitle + '; depois=' + categoryNextTitle);
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
     await page.waitForFunction(expected => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) === norm(expected); }, categoryTitle, { timeout: 7000 });
-    actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle), nextBeat: cleanText(categoryNextTitle) });
+    actions.push({ action: 'playlist:category-shuffle-next-previous', result: 'passed', previousBeat: cleanText(categoryTitle), nextBeat: cleanText(categoryNextTitle) });
 
     // Verify the shared live-stage favorite store still supports removing a second favorite.
     await stageFavoriteToggle.click({ timeout: 7000 });
@@ -738,6 +833,13 @@ async function runPersona(browser, bot, globalCounters) {
       return !!setup && !setup.hidden && setup.getBoundingClientRect().width > 0 && getComputedStyle(setup).display !== 'none';
     }, null, 'step2-restored-after-stage', 9000);
     assertOk(await page.locator('#bp .bsl .bi').count() >= 3, 'Navegação: lista de beats desapareceu ao retornar do palco.');
+    await click(page, '#bp .rima-v43-toggle', actions, 'favorites:verify-stage-removal-in-setup');
+    await waitFor(page, () => !!document.querySelector('#bp .rima-v43-favlist') && getComputedStyle(document.querySelector('#bp .rima-v43-favlist')).display !== 'none', null, 'setup-favorites-after-stage-removal', 6000);
+    await waitFor(page, keys => { const rows = Array.from(document.querySelectorAll('#bp .rima-v43-fav-row')); const current = rows.map(row => row.getAttribute('data-key')); return current.includes(keys.first) && !current.includes(keys.second); }, { first: favoriteKey1, second: favoriteKey2 }, 'favorites-stage-removal-sync', 6000);
+    const setupFavoriteKeys = await page.locator('#bp .rima-v43-fav-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-key')));
+    assertOk(setupFavoriteKeys.includes(favoriteKey1) && !setupFavoriteKeys.includes(favoriteKey2), 'APP_DEFECT:FAVORITES_SYNC: remoção no palco não sincronizou com a configuração. ' + JSON.stringify(setupFavoriteKeys));
+    actions.push({ action: 'favorites:stage-removal-synced-to-setup', result: 'passed', remaining: setupFavoriteKeys });
+    await click(page, '#bp .rima-v43-toggle', actions, 'favorites:close-setup-after-sync');
 
     // 10) Aulas: every persona opens a lesson, launches its live drill, and returns.
     await click(page, 'nav button[data-i="1"]', actions, 'aulas:open-tab');
@@ -843,12 +945,20 @@ async function runPersona(browser, bot, globalCounters) {
       persona.failureType = 'visual-defect';
       if (Array.isArray(error.visualDefects)) visualDefects.push(...error.visualDefects);
       if (error.visualSnapshot) visual.push(error.visualSnapshot);
+      appFailures.push('APP_DEFECT:VISUAL: ' + persona.failure);
     } else if (persona.failure.startsWith('SIMULATOR_FIXTURE:')) {
       persona.failureType = 'simulator-fixture'; simulatorFailures.push(persona.failure);
     } else if (persona.failure.startsWith('APP_DEFECT:')) {
       persona.failureType = 'app-defect'; appFailures.push(persona.failure);
+    } else if (visualDefects.length) {
+      persona.failureType = 'visual-defect';
+      appFailures.push(...visualDefects.map(item => 'APP_DEFECT:VISUAL: ' + item));
+    } else if (errors.length) {
+      persona.failureType = 'app-javascript';
+      appFailures.push('APP_DEFECT:JAVASCRIPT: ' + JSON.stringify(errors));
     } else {
-      persona.failureType = 'assertion-or-test';
+      persona.failureType = 'test-harness';
+      testHarnessFailures.push(persona.failure);
     }
     globalCounters.failed += 1;
     try {
@@ -860,7 +970,7 @@ async function runPersona(browser, bot, globalCounters) {
       screenshots.push('persona-' + String(bot).padStart(2, '0') + '-failure.png');
     } catch (_) {}
     console.error('UX2_PERSONA_FAIL ' + JSON.stringify({
-      bot: bot, viewport: persona.viewport, mode: persona.mode,
+      bot: bot, viewport: persona.viewport, mode: persona.mode, failureType: persona.failureType,
       category: persona.category, failure: persona.failure,
       completedActions: actions, errors: errors, visualDefects: visualDefects
     }));
@@ -900,6 +1010,7 @@ async function runPersona(browser, bot, globalCounters) {
     totalScreenshots: counters.screenshots,
     simulatorFailureCount: personas.reduce((n, p) => n + (p.simulatorFailures ? p.simulatorFailures.length : 0), 0),
     appFailureCount: personas.reduce((n, p) => n + (p.appFailures ? p.appFailures.length : 0), 0),
+    testHarnessFailureCount: personas.reduce((n, p) => n + (p.testHarnessFailures ? p.testHarnessFailures.length : 0), 0),
     categoriesCovered: Array.from(new Set(personas.map(p => p.category))),
     modesCovered: Array.from(new Set(personas.map(p => p.mode))),
     coverage: {
@@ -915,16 +1026,21 @@ async function runPersona(browser, bot, globalCounters) {
       favoritesDownloadBusyFeedback: personas.filter(p => p.actions.some(a => a.action === 'download:favorites-row' && a.busyFeedback === true)).length,
       downloadLatencyRecorded: personas.filter(p => Array.isArray(p.metrics.downloadLatenciesMs) && p.metrics.downloadLatenciesMs.length >= 2 && p.metrics.downloadLatenciesMs.every(ms => ms <= 500)).length,
       offlinePlayback: personas.filter(p => p.actions.some(a => a.action === 'offline:play-saved-track-without-network')).length,
+      playerVisibleAfterOfflinePlayback: personas.filter(p => p.actions.some(a => a.action === 'player:visible-after-offline-playback')).length,
       favoritesPlaylistStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-start')).length,
+      categoryQueueStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-queue-start')).length,
       favoritesShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous')).length,
       repeatCycle: personas.filter(p => p.actions.some(a => a.action === 'playlist:repeat-one-all-off' && Array.isArray(a.states) && a.states.length === 3)).length,
-      categoryPlaylistShuffleNext: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next')).length,
+      categoryPlaylistShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next-previous')).length,
       playerPlayPause: personas.filter(p => p.actions.some(a => a.action === 'player:play-pause')).length,
       playerSeekForwardBack: personas.filter(p => p.actions.some(a => a.action === 'player:seek-forward-back')).length,
       bpmReadOnlyPolicy: personas.filter(p => p.actions.some(a => a.action === 'bpm:real-audio-read-only-policy')).length,
       rhymeHintsContent: personas.filter(p => p.actions.some(a => a.action === 'hints:enable') && p.actions.some(a => a.action === 'hints:disable')).length,
       orientationRoundTrip: personas.filter(p => p.actions.some(a => a.action === 'orientation:portrait-landscape-roundtrip')).length,
       stageFavoritesSync: personas.filter(p => p.actions.some(a => a.action === 'favorites:sync-setup-to-stage') && p.actions.some(a => a.action === 'favorites:remove-from-live-stage')).length,
+      favoriteRemovalSyncedToSetup: personas.filter(p => p.actions.some(a => a.action === 'favorites:stage-removal-synced-to-setup')).length,
+      landscapeHitTargets: personas.filter(p => p.actions.some(a => a.action === 'landscape:hit-targets-v89-v90')).length,
+      landscapeSelectorIsolation: personas.filter(p => p.actions.some(a => a.action === 'landscape:selector-columns-isolated')).length,
       stageBack: personas.filter(p => p.actions.some(a => a.action === 'navigation:stage-back')).length,
       aulasLessonToDrill: personas.filter(p => p.actions.some(a => a.action === 'aulas:lesson-to-live-drill')).length,
       aulasReturn: personas.filter(p => p.actions.some(a => a.action === 'aulas:live-drill-return')).length,
@@ -955,9 +1071,10 @@ async function runPersona(browser, bot, globalCounters) {
   console.log('UX2_SUMMARY ' + JSON.stringify({
     attempted: summary.attempted, passed: summary.passed, failed: summary.failed,
     totalActions: summary.totalActions, totalScreenshots: summary.totalScreenshots,
+    appFailureCount: summary.appFailureCount, simulatorFailureCount: summary.simulatorFailureCount, testHarnessFailureCount: summary.testHarnessFailureCount,
     coverage: summary.coverage
   }));
-  if (summary.attempted !== 50 || summary.passed !== 50 || summary.failed !== 0) {
+  if (summary.attempted !== 50 || summary.passed !== 50 || summary.failed !== 0 || summary.appFailureCount !== 0 || summary.simulatorFailureCount !== 0 || summary.testHarnessFailureCount !== 0 || summary.categoriesCovered.length !== 3 || summary.modesCovered.length < 5) {
     console.error('UX2_BATTERY_FAILED ' + JSON.stringify(summary));
     process.exit(1);
   }

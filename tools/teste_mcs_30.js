@@ -71,6 +71,7 @@ const shim=String.raw`<script>(()=> {
    const page=await browser.newPage({viewport,isMobile:!wide,hasTouch:true});
    const localErrors=[];
    page.on('pageerror',e=>localErrors.push(String(e)));
+   page.on('console',msg=>{if(msg.type()==='error'&&!/Failed to load resource|net::ERR_|ERR_INTERNET_DISCONNECTED/i.test(msg.text()))localErrors.push('console: '+msg.text().slice(0,400));});
    let category='';let modeName='';const personaActions=[];
    try{
    const source=html.replace(/<head([^>]*)>/i,(_,attrs)=>'<head'+attrs+'>'+shim);
@@ -146,15 +147,25 @@ const shim=String.raw`<script>(()=> {
      await control.click({timeout:5000});await page.waitForTimeout(60);personaActions.push('player:'+selector);
     }
    }
-   // A change in orientation while the stage is active must not collapse or hide the stage.
-   if(rnd()<0.7){
-    for(const next of [wide?{width:393,height:852}:{width:852,height:393},viewport]){
-     await page.setViewportSize(next);await page.waitForTimeout(150);
-     const stage=page.locator('#lv #stg');
-     if(!(await stage.isVisible()))throw new Error('Palco ficou invisível após mudança de orientação/viewport.');
-     const box=await stage.boundingBox();if(!box||box.width<100||box.height<60)throw new Error('Palco perdeu dimensões após mudança de viewport.');
-    }
+   // Every persona must complete a real portrait/landscape round trip while the stage is active.
+   for(const next of [wide?{width:393,height:852}:{width:852,height:393},viewport]){
+    await page.setViewportSize(next);
+    await page.evaluate(()=>{if(typeof window.rimaV91RefreshLiveLandscape==='function')window.rimaV91RefreshLiveLandscape();});
+    await page.waitForTimeout(650);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const geometry=await page.evaluate(()=>{
+     const stage=document.querySelector('#lv #stg'),selector=document.querySelector('#lv>.card:not(.stage)');
+     const rect=el=>{if(!el)return null;const r=el.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+     const a=rect(stage),b=rect(selector);
+     const overlap=!!(a&&b&&Math.min(a.right,b.right)>Math.max(a.x,b.x)+2&&Math.min(a.bottom,b.bottom)>Math.max(a.y,b.y)+2);
+     return{viewport:{width:innerWidth,height:innerHeight},stage:a,selector:b,overlap:overlap,bodyClass:document.body.className};
+    });
+    const stage=page.locator('#lv #stg');
+    if(!(await stage.isVisible()))throw new Error('APP_DEFECT: Palco ficou invisível após mudança de orientação/viewport. '+JSON.stringify(geometry));
+    if(!geometry.stage||geometry.stage.width<180||geometry.stage.height<120)throw new Error('APP_DEFECT: Palco perdeu dimensões após mudança de viewport. '+JSON.stringify(geometry));
+    if(next.width>next.height&&geometry.overlap)throw new Error('APP_DEFECT: Palco e seletor se sobrepõem em paisagem. '+JSON.stringify(geometry));
    }
+   personaActions.push('orientation:portrait-landscape-roundtrip');
    // If the Favorites tab exists and contains saved beats, open it and select one as well.
    const favoriteChip=page.locator('#bq .row .tag.chip').filter({hasText:/Favoritos|Favorites/}).first();
    if(await favoriteChip.count()&&await favoriteChip.isVisible().catch(()=>false)){
@@ -240,7 +251,7 @@ const shim=String.raw`<script>(()=> {
    let screenshot=null;
    if(!personaOk){
     screenshot=await saveFailure(page,bot);
-    errors.push({bot,errors:localErrors,stack:null,lastAction:personaActions[personaActions.length-1]||null,screenshot});
+    errors.push({bot,errors:localErrors,stack:null,lastAction:personaActions[personaActions.length-1]||null,screenshot,failureType:'app-javascript'});
    }
    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:personaOk,screenshot});
    if(personaOk)console.log('PERSONA_OK '+bot+'/50 '+JSON.stringify({viewport:wide?'landscape':'portrait',mode:modeName,category,actions:personaActions}));
@@ -250,24 +261,26 @@ const shim=String.raw`<script>(()=> {
     const stack=String(e&&e.stack||e);
     const lastAction=personaActions[personaActions.length-1]||null;
     const screenshot=await saveFailure(page,bot);
-    errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,stack,lastAction,screenshot,actions:personaActions});
-    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,error:message,stack,lastAction,screenshot,ok:false});
+    const failureType=message.startsWith('APP_DEFECT:')?'app-defect':'test-harness';
+    errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,stack,lastAction,screenshot,actions:personaActions,failureType});
+    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,error:message,stack,lastAction,screenshot,failureType,ok:false});
     console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,stack,lastAction,screenshot,actions:personaActions}));
    }finally{await page.close().catch(()=>{});}
   }
  } finally {await browser.close();}
  if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
- const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,errors,personas:results};
+ const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,appFailureCount:errors.filter(x=>x.failureType==='app-defect'||x.failureType==='app-javascript').length,testHarnessFailureCount:errors.filter(x=>x.failureType==='test-harness').length,coverage:{orientationRoundTrip:results.filter(x=>x.actions.includes('orientation:portrait-landscape-roundtrip')).length},errors,personas:results};
  fs.writeFileSync(path.join(root,'mc-persona-report.json'),JSON.stringify(report,null,2));
  console.log('MC_PERSONA_REPORT_WRITTEN '+path.join(root,'mc-persona-report.json'));
  console.log('50 MC SIMULATION RESULTS seed='+seed+' : '+JSON.stringify(results));
+ if(report.attempted!==50||report.passed!==50||report.failed!==0||report.coverage.orientationRoundTrip!==50){console.error('MC_PERSONA_COVERAGE_FAILED: '+JSON.stringify({attempted:report.attempted,passed:report.passed,failed:report.failed,coverage:report.coverage}));process.exit(1)}
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
  console.log('50 persona sessions executed with per-persona error isolation; report distinguishes passing and failing journeys across modes, selection, favorites, hints, BPM, player, orientation transitions and navigation.');
 })().catch(e=>{
  const message=String(e&&e.stack||e);
  errors.push({run:'fatal',message});
  if(results.length!==50&&!errors.some(x=>x.run==='coverage'))errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
- const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,errors,personas:results};
+ const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,appFailureCount:errors.filter(x=>x.failureType==='app-defect'||x.failureType==='app-javascript').length,testHarnessFailureCount:errors.filter(x=>x.failureType==='test-harness').length,coverage:{orientationRoundTrip:results.filter(x=>x.actions.includes('orientation:portrait-landscape-roundtrip')).length},errors,personas:results};
  try{fs.writeFileSync(path.join(root,'mc-persona-report.json'),JSON.stringify(report,null,2));console.log('MC_PERSONA_REPORT_WRITTEN '+path.join(root,'mc-persona-report.json'));}catch(writeError){console.error('REPORT_WRITE_FAILED',String(writeError));}
  console.error('50 MC SIMULATION ABORTED:',message);process.exit(1)
 });

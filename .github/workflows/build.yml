@@ -153,6 +153,9 @@ on:
       - 'tools/teste_visual_v90.js'
       - 'tools/patch_visual_v91.py'
       - 'tools/teste_visual_v91.js'
+      - 'tools/patch_visual_v92.py'
+      - 'tools/teste_visual_v92.js'
+      - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
   cancel-in-progress: true
@@ -203,14 +206,6 @@ jobs:
           fi
           echo "::warning::Jamendo indisponível ou sem resultados qualificados após 4 tentativas. Prosseguindo com catálogo local e validações restantes."
           exit 0
-      - name: Baixar catálogo da última 3.6.4 validada para fallback offline
-        if: false # seed local é validado no gate; evita download cross-run pendurado
-        uses: actions/download-artifact@v4
-        with:
-          name: RimaLab-review
-          path: ${{ runner.temp }}/rimalab-review-3.6.4
-          run-id: 46199393763
-          github-token: ${{ github.token }}
       - name: Recuperar catálogo validado se o Jamendo não entregar um seed novo
         id: catalog_fallback
         if: always()
@@ -218,21 +213,25 @@ jobs:
         run: |
           set -euo pipefail
           DEST="$BUILD_DIR/app/src/main/assets/beats"
-          FALLBACK="$RUNNER_TEMP/rimalab-review-3.6.4"
+          FALLBACK="$GITHUB_WORKSPACE/tools/validated-catalog"
           mkdir -p "$DEST"
           SEED="$DEST/catalog-seed.json"
           valid_seed() {
             node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=j.catalogs?.[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
           }
+          test -s "$FALLBACK/catalog-seed.json.gz"
+          test -s "$FALLBACK/boom-bap-extra.json.gz"
+          (cd "$FALLBACK" && sha256sum -c SHA256SUMS)
           if ! valid_seed 2>/dev/null; then
-            echo "Seed novo ausente/inválido; restaurando o catálogo verificado no build 3.6.4 de 28/11."
-            test -s "$FALLBACK/catalog-seed.json"
-            test -s "$FALLBACK/boom-bap-extra.json"
-            cp "$FALLBACK/catalog-seed.json" "$SEED"
-            cp "$FALLBACK/boom-bap-extra.json" "$DEST/boom-bap-extra.json"
+            echo "Seed novo ausente/inválido; restaurando o catálogo versionado e validado no repositório."
+            gzip -dc "$FALLBACK/catalog-seed.json.gz" > "$SEED"
           fi
+          if [ ! -s "$DEST/boom-bap-extra.json" ]; then
+            gzip -dc "$FALLBACK/boom-bap-extra.json.gz" > "$DEST/boom-bap-extra.json"
+          fi
+          cp "$FALLBACK/CATALOGO-2.9.0-VALIDADO.txt" "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt"
           valid_seed
-          echo "CATALOG_FALLBACK_OK: 88 Boom bap, 77 Trap e 74 Drill validados."
+          echo "CATALOG_FALLBACK_OK: 88 Boom bap, 77 Trap e 74 Drill validados a partir do seed versionado."
       - name: Pré-carregar catálogo completo e corrigir definitivamente player e palco
         run: python3 tools/patch_catalog_v8.py "$BUILD_DIR"
       - name: Corrigir dicas, calibrador, sincronização e ícone duplicado
@@ -525,6 +524,13 @@ jobs:
         run: |
           node tools/teste_visual_v91.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Unificar proprietário das dicas de rima e impedir limpeza concorrente V92
+        run: python3 tools/patch_visual_v92.py "$BUILD_DIR"
+      - name: Validar renderização de dicas V92
+        shell: bash
+        run: |
+          node tools/teste_visual_v92.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
@@ -555,12 +561,14 @@ jobs:
           grep -q 'rimalab-landscape-stage-download-v47' "$HTML"
           grep -q 'rimalab-unified-live-landscape-v91' "$HTML"
           grep -q 'window.rimaV91RefreshLiveLandscape' "$HTML"
+          grep -q 'rimalab-hints-single-owner-v92' "$HTML"
+          grep -q 'window.rimaSetExerciseHintsV79' "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
           grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
           grep -q 'api(k);syncFavoriteDownloads(k);setTimeout' "$HTML"
           test -s "$SEED"
           node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
-          echo "AUDIT_BUILD_READY: unified live-landscape V91, Favorites download busy runtime and seed 88/77/74 verified."
+          echo "AUDIT_BUILD_READY: V91 landscape, V92 single-owner rhyme hints, Favorites download runtime and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: always()
@@ -587,6 +595,51 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
         run: node tools/teste_mcs_ux_v2.js "$BUILD_DIR"
+      - name: Gate final — ambas as baterias e todos os gates 50/50
+        id: audit_coverage
+        if: ${{ always() && steps.audit_ready.conclusion == 'success' && steps.catalog_fallback.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$BUILD_DIR" <<'PY'
+          import json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          def read_report(name):
+              path = root / name
+              if not path.is_file():
+                  raise SystemExit(f"RELATORIO_AUSENTE: {path}")
+              return json.loads(path.read_text(encoding="utf-8"))
+          mc = read_report("mc-persona-report.json")
+          ux = read_report("mc-ux-v2-report.json")
+          if (mc.get("attempted"), mc.get("passed"), mc.get("failed")) != (50, 50, 0):
+              raise SystemExit(f"MC_30_INCOMPLETO: {mc.get('attempted')}/{mc.get('passed')}/{mc.get('failed')}")
+          if mc.get("coverage", {}).get("orientationRoundTrip") != 50:
+              raise SystemExit(f"MC_30_ROTATION_GAP: {mc.get('coverage')}")
+          if mc.get("errors") or mc.get("appFailureCount", 0) or mc.get("testHarnessFailureCount", 0):
+              raise SystemExit(f"MC_30_FAILURES: {mc.get('errors')}")
+          if len(mc.get("personas", [])) != 50 or any(not p.get("ok") for p in mc["personas"]):
+              raise SystemExit("MC_30_PERSONAS_NAO_PASSARAM_50_50")
+          if (ux.get("attempted"), ux.get("passed"), ux.get("failed")) != (50, 50, 0):
+              raise SystemExit(f"UX_V2_INCOMPLETO: {ux.get('attempted')}/{ux.get('passed')}/{ux.get('failed')}")
+          if ux.get("appFailureCount") != 0 or ux.get("simulatorFailureCount") != 0 or ux.get("testHarnessFailureCount") != 0:
+              raise SystemExit(f"UX_V2_FAILURE_CLASSIFICATION: app={ux.get('appFailureCount')} simulator={ux.get('simulatorFailureCount')} harness={ux.get('testHarnessFailureCount')}")
+          gaps = {key: value for key, value in ux.get("coverage", {}).items() if value != 50}
+          if gaps:
+              raise SystemExit(f"UX_V2_COVERAGE_GAPS: {gaps}")
+          if len(ux.get("categoriesCovered", [])) != 3 or len(ux.get("modesCovered", [])) < 5:
+              raise SystemExit(f"UX_V2_CATEGORY_MODE_GAPS: categories={ux.get('categoriesCovered')} modes={ux.get('modesCovered')}")
+          if ux.get("totalScreenshots", 0) < 300:
+              raise SystemExit(f"UX_V2_SCREENSHOT_EVIDENCE_INSUFFICIENT: {ux.get('totalScreenshots')}")
+          for persona in ux.get("personas", []):
+              if not persona.get("ok") or persona.get("errorCount") or persona.get("visualDefectCount"):
+                  raise SystemExit(f"UX_V2_PERSONA_DIRTY: bot={persona.get('bot')} failure={persona.get('failure')} errors={persona.get('errors')} visual={persona.get('visualDefects')}")
+              if len(persona.get("screenshots", [])) < 6:
+                  raise SystemExit(f"UX_V2_SCREENSHOTS_MISSING: bot={persona.get('bot')}")
+              if persona.get("appFailures") or persona.get("simulatorFailures") or persona.get("testHarnessFailures"):
+                  raise SystemExit(f"UX_V2_CLASSIFICATION_DIRTY: bot={persona.get('bot')}")
+          print("AUDIT_COVERAGE_OK: MC30=50/50, UXV2=50/50, todas as coberturas=50/50, screenshots/JS/visuais/classificação limpos.")
+          PY
       - name: Exportar HTML, catálogo e relatório das 50 personas
         if: always()
         run: |
@@ -602,33 +655,37 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v90.js" "$GITHUB_WORKSPACE/review/teste_visual_v90.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v91.py" "$GITHUB_WORKSPACE/review/patch_visual_v91.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v91.js" "$GITHUB_WORKSPACE/review/teste_visual_v91.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_visual_v92.py" "$GITHUB_WORKSPACE/review/patch_visual_v92.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_visual_v92.js" "$GITHUB_WORKSPACE/review/teste_visual_v92.js"
+          mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
+          cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
           if [ -d "$BUILD_DIR/mc-persona-screenshots" ]; then cp -a "$BUILD_DIR/mc-persona-screenshots" "$GITHUB_WORKSPACE/review/mc-persona-screenshots"; fi
           if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
           if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
           if [ -f "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"; else echo "::warning::Catálogo extra Boom bap ausente; preservando o restante do relatório."; fi
           if [ -f "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"; else echo "::warning::Seed do catálogo ausente; preservando o restante do relatório."; fi
-          if [ -f "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" ]; then cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.8.8-VALIDADO.txt"; else echo "::warning::Manifesto de catálogo ausente; preservando o restante do relatório."; fi
+          if [ -f "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" ]; then cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.9.0-VALIDADO.txt"; else echo "::warning::Manifesto de catálogo ausente; preservando o restante do relatório."; fi
       - uses: actions/setup-java@v4
         name: Preparar Java 17 para APK debug
-        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
         with:
           distribution: temurin
           java-version: '17'
       - name: Aceitar licenças Android para APK debug
-        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         name: Preparar Gradle 8.7 para APK debug
-        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
         with:
           gradle-version: 8.7
       - name: Compilar e verificar APK debug após ambas as baterias
         id: compile_debug_apk
-        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -655,9 +712,12 @@ jobs:
           test -x "$BUILD_TOOLS/aapt"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
+          grep -q 'Signer #1 certificate SHA-256 digest:' "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee "$GITHUB_WORKSPACE/out/badging.txt"
           grep -q "versionCode='107'" "$GITHUB_WORKSPACE/out/badging.txt"
           grep -q "versionName='3.6.5'" "$GITHUB_WORKSPACE/out/badging.txt"
+          grep -q "package: name='app.rimalab'" "$GITHUB_WORKSPACE/out/badging.txt"
+          grep -q "^application-debuggable" "$GITHUB_WORKSPACE/out/badging.txt"
           cp "$APK" "$GITHUB_WORKSPACE/out/RimaLab.apk"
           sha256sum "$GITHUB_WORKSPACE/out/RimaLab.apk" | tee "$GITHUB_WORKSPACE/out/RimaLab.apk.sha256"
       - name: Publicar APK debug instalável verificado
