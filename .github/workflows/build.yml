@@ -196,6 +196,7 @@ jobs:
           echo "::warning::Jamendo indisponível ou sem resultados qualificados após 4 tentativas. Prosseguindo com catálogo local e validações restantes."
           exit 0
       - name: Baixar catálogo da última 3.6.4 validada para fallback offline
+        if: always()
         uses: actions/download-artifact@v4
         with:
           name: RimaLab-review
@@ -203,6 +204,8 @@ jobs:
           run-id: 46199393763
           github-token: ${{ github.token }}
       - name: Recuperar catálogo validado se o Jamendo não entregar um seed novo
+        id: catalog_fallback
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
@@ -503,6 +506,24 @@ jobs:
               raise SystemExit(f"VERSAO_INVALIDA: esperado 3.6.5/code107, recebido {name}/code{code}.")
           print("VERSÃO VALIDADA: 3.6.5 / versionCode 107")
           PY
+      - name: Validar prontidão do build para as duas baterias
+        id: audit_ready
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          HTML="$BUILD_DIR/app/src/main/assets/rima-lab.html"
+          SEED="$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json"
+          test -s "$HTML"
+          grep -q 'rimalab-favorites-layout-runtime-v43' "$HTML"
+          grep -q 'rimalab-landscape-stage-download-v47' "$HTML"
+          grep -q 'rimalab-horizontal-stage-word-and-orientation-restore-v87' "$HTML"
+          grep -q 'window.rimaDownloadByKey' "$HTML"
+          grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
+          grep -q 'api(k);syncFavoriteDownloads(k);setTimeout' "$HTML"
+          test -s "$SEED"
+          node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
+          echo "AUDIT_BUILD_READY: patch V87, Favorites download busy runtime and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: always()
@@ -512,16 +533,17 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/rimalab-mc" --no-save playwright@1.56.1
           "$RUNNER_TEMP/rimalab-mc/node_modules/.bin/playwright" install --with-deps chromium
       - name: Simular 50 MCs em jornadas orgânicas, modos, favoritos e rotação
-        if: ${{ always() && steps.playwright_install.conclusion == 'success' }}
+        if: ${{ always() && steps.playwright_install.conclusion == 'success' && steps.audit_ready.conclusion == 'success' }}
         shell: bash
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
         run: node tools/teste_mcs_30.js "$BUILD_DIR"
       - name: Verificar sintaxe da bateria UX V2
+        if: always()
         shell: bash
         run: node --check tools/teste_mcs_ux_v2.js
       - name: Executar bateria profunda UX V2 — 50 personas completas
-        if: ${{ always() && steps.playwright_install.conclusion == 'success' }}
+        if: ${{ always() && steps.playwright_install.conclusion == 'success' && steps.audit_ready.conclusion == 'success' && steps.catalog_fallback.conclusion == 'success' }}
         shell: bash
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
@@ -534,6 +556,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_mcs_30.js" "$GITHUB_WORKSPACE/review/teste_mcs_30.js"
           cp "$GITHUB_WORKSPACE/tools/teste_mcs_ux_v2.js" "$GITHUB_WORKSPACE/review/teste_mcs_ux_v2.js"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
+          if [ -d "$BUILD_DIR/mc-persona-screenshots" ]; then cp -a "$BUILD_DIR/mc-persona-screenshots" "$GITHUB_WORKSPACE/review/mc-persona-screenshots"; fi
           if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
           if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
           if [ -f "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"; else echo "::warning::Catálogo extra Boom bap ausente; preservando o restante do relatório."; fi
