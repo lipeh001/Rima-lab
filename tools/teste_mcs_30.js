@@ -4,7 +4,9 @@
 // These are browser simulations using fixtures, not physical devices or live Jamendo audio.
 const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('assert');
 function personaPassed(localErrors){return localErrors.length===0;}
+function usableControl(visible,enabled){return visible&&enabled;}
 assert.strictEqual(personaPassed([]),true);assert.strictEqual(personaPassed(['simulated pageerror']),false);
+assert.strictEqual(usableControl(true,true),true);assert.strictEqual(usableControl(false,true),false);assert.strictEqual(usableControl(true,false),false);
 const root=path.resolve(process.argv[2]||'.');
 const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
 const errors=[],results=[],seed=0x51a7c0de; let rngState=seed; const rnd=()=>{rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296};
@@ -126,8 +128,10 @@ const shim=String.raw`<script>(()=> {
    const hintToggle=page.locator('#rmt').first();
    if(await hintToggle.count()&&await hintToggle.isVisible().catch(()=>false)&&rnd()<0.75){await hintToggle.click({timeout:5000});personaActions.push('hint:toggle');}
    const bpmButtons=page.locator('#lv .card .row.nw .bpa');
-   const bpmCount=await bpmButtons.count();
-   if(bpmCount){const bpmIndex=Math.floor(rnd()*bpmCount);await bpmButtons.nth(bpmIndex).click({timeout:5000});personaActions.push('bpm:'+bpmIndex);}
+   const bpmCount=await bpmButtons.count(),usableBpm=[];
+   for(let i=0;i<bpmCount;i++){const button=bpmButtons.nth(i);const visible=await button.isVisible().catch(()=>false),enabled=await button.isEnabled().catch(()=>false);if(usableControl(visible,enabled))usableBpm.push(i);}
+   if(usableBpm.length){const bpmIndex=usableBpm[Math.floor(rnd()*usableBpm.length)];await bpmButtons.nth(bpmIndex).click({timeout:5000});personaActions.push('bpm:click:'+bpmIndex);}
+   else personaActions.push('bpm:unavailable-in-this-mode-or-viewport');
    const playerActions=['#pbar .pw-controls button:nth-child(1)','#pwb','#pbar .pw-controls button:nth-child(3)','#pwsh','#pwrp'];
    for(const selector of playerActions){
     const control=page.locator(selector).first();
