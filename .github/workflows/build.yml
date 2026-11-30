@@ -504,12 +504,15 @@ jobs:
           print("VERSÃO VALIDADA: 3.6.5 / versionCode 107")
           PY
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
+        id: playwright_install
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/rimalab-mc" --no-save playwright@1.56.1
           "$RUNNER_TEMP/rimalab-mc/node_modules/.bin/playwright" install --with-deps chromium
       - name: Simular 50 MCs em jornadas orgânicas, modos, favoritos e rotação
+        if: ${{ always() && steps.playwright_install.conclusion == 'success' }}
         shell: bash
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
@@ -518,7 +521,7 @@ jobs:
         shell: bash
         run: node --check tools/teste_mcs_ux_v2.js
       - name: Executar bateria profunda UX V2 — 50 personas completas
-        if: always()
+        if: ${{ always() && steps.playwright_install.conclusion == 'success' }}
         shell: bash
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
@@ -533,9 +536,9 @@ jobs:
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
           if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
           if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
-          cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"
-          cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"
-          cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.8.8-VALIDADO.txt"
+          if [ -f "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"; else echo "::warning::Catálogo extra Boom bap ausente; preservando o restante do relatório."; fi
+          if [ -f "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"; else echo "::warning::Seed do catálogo ausente; preservando o restante do relatório."; fi
+          if [ -f "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" ]; then cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.8.8-VALIDADO.txt"; else echo "::warning::Manifesto de catálogo ausente; preservando o restante do relatório."; fi
       - uses: actions/setup-java@v4
         if: false # APK compilation deferred until user authorization
         with:
