@@ -88,7 +88,7 @@ const shim=String.raw`<script>(()=> {
    const firstBeat=page.locator('#bp .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,beatCount)));
    await firstBeat.click({timeout:10000});
    await page.waitForFunction(()=>!!document.querySelector('#bp .bsl .bi .mc.on'),null,{timeout:5000});
-   if(rnd()<0.55){
+   {
     const fav=page.locator('#bp .rima-v43-toggle').first();
     if(await fav.count())await fav.click({timeout:10000});
    }
@@ -114,14 +114,37 @@ const shim=String.raw`<script>(()=> {
     const fav=page.locator('#bq .rima-v43-toggle').first();
     if(await fav.count())await fav.click({timeout:10000});
    }
+   // A change in orientation while the stage is active must not collapse or hide the stage.
+   if(rnd()<0.7){
+    for(const next of [wide?{width:393,height:852}:{width:852,height:393},viewport]){
+     await page.setViewportSize(next);await page.waitForTimeout(150);
+     const stage=page.locator('#lv #stg');
+     if(!(await stage.isVisible()))throw new Error('Palco ficou invisível após mudança de orientação/viewport.');
+     const box=await stage.boundingBox();if(!box||box.width<100||box.height<60)throw new Error('Palco perdeu dimensões após mudança de viewport.');
+    }
+   }
+   // If the Favorites tab exists and contains saved beats, open it and select one as well.
+   const favoriteChip=page.locator('#bq .row .tag.chip').filter({hasText:/Favoritos|Favorites/}).first();
+   if(await favoriteChip.count()&&await favoriteChip.isVisible().catch(()=>false)){
+    await favoriteChip.click({timeout:5000});await page.waitForTimeout(150);
+    const favoriteRows=page.locator('#bq .bsl .bi .mc');
+    const favoriteCount=await favoriteRows.count();
+    if(favoriteCount){await favoriteRows.first().click({timeout:5000});await page.waitForFunction(()=>!!document.querySelector('#bq .bsl .bi .mc.on'),null,{timeout:5000});}
+   }
 
    // Exit and re-enter setup for half the personas to cover navigation stability.
    await click('#lv .bk');
    await page.waitForFunction(()=>document.querySelector('#lv').hidden,null,{timeout:10000});
-   if(bot%2===0){
-    await click('#train-step-2 .bk');
-    await page.waitForTimeout(100);
-    await click('#train-step-1 .go');
+   if(rnd()<0.6){
+    const step1=page.locator('#train-step-1');
+    const step2=page.locator('#train-step-2');
+    if(await step1.isVisible()){
+     await click('#train-step-1 .go');
+    }else if(await step2.isVisible()){
+     await click('#train-step-2 .bk');
+     await page.waitForFunction(()=>!document.querySelector('#train-step-1').hidden,null,{timeout:8000});
+     await click('#train-step-1 .go');
+    }else throw new Error('Navigation retour: aucune etapa de configuração visível.');
     await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
    }
    if(localErrors.length)errors.push({bot,errors:localErrors});
@@ -129,8 +152,8 @@ const shim=String.raw`<script>(()=> {
    await page.close();
   }
  } finally {await browser.close();}
- console.log('30 MC SIMULATION RESULTS: '+JSON.stringify(results));
- if(results.length!==30)errors.push({run:'coverage',message:'Não foram concluídas as 30 personas.'});
+ console.log('50 MC SIMULATION RESULTS seed='+seed+' : '+JSON.stringify(results));
+ if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 30 personas.'});
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
  console.log('50/50 seeded-random persona sessions completed: selection, favorites, stage entry, live category changes, orientation transitions, and navigation passed without uncaught page errors.');
 })().catch(e=>{console.error('50 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
