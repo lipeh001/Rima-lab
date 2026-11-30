@@ -222,7 +222,7 @@ async function selectTrack(page, rootSelector, index, actions, label, visual, er
   const row = page.locator(rootSelector + ' .bsl .bi').nth(index);
   await row.waitFor({ state: 'visible', timeout: 8000 });
   const button = row.locator('.mc').first();
-  const title = cleanText(await button.locator('b').innerText());
+  const title = cleanText(await button.locator('b').textContent());
   await button.scrollIntoViewIfNeeded();
   await button.click({ timeout: 8000 });
   try {
