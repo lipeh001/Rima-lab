@@ -252,7 +252,7 @@ const shim=String.raw`<script>(()=> {
     const screenshot=await saveFailure(page,bot);
     errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,stack,lastAction,screenshot,actions:personaActions});
     results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,error:message,stack,lastAction,screenshot,ok:false});
-    console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:Name,error:message,stack,lastAction,screenshot,actions:personaActions}));
+    console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,stack,lastAction,screenshot,actions:personaActions}));
    }finally{await page.close().catch(()=>{});}
   }
  } finally {await browser.close();}
