@@ -73,10 +73,16 @@ new_final = "const finalFail=()=>{if(my!=zTok)return;ZS.loadingAudio=0;try{if(wi
 once(old_final, new_final, "auto-skip on failed audio")
 
 # Bound failed network and saved-file recovery waits so one broken source cannot stall the queue.
-once("const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));",
+once("const timer=setTimeout(()=>{if(!settled){settled=true;delete ZWAIT[k];rej(new Error('tempo excedido'))}},32000);",
+     "const timer=setTimeout(()=>{if(!settled){settled=true;delete ZWAIT[k];rej(new Error('tempo excedido'))}},8000);",
+     "native download timeout")
+once("const timer=setTimeout(()=>finish(reject,new Error('tempo excedido ao recuperar beat salvo')),32000);",
+     "const timer=setTimeout(()=>finish(reject,new Error('tempo excedido ao recuperar beat salvo')),6000);",
+     "native saved retry timeout")
+once("const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),10000));",
      "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),12000));",
      "audio load timeout")
-once("const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),35000));",
+once("const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),6000));",
      "const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),8000));",
      "saved recovery timeout")
 
@@ -104,6 +110,18 @@ insert = """ function advanceFailedTrack(key){
  window.rimaV41AdvanceFailedTrack=advanceFailedTrack;
 """
 once(anchor2, insert + anchor2, "queue failure skip export")
+
+# Remove three verified no-op markers left by earlier patches. Their globals/IDs have
+# no consumers in the shipped runtime; their executable bodies only set unused flags.
+for tag, block_id in [
+    ("script", "rimalab-startup-unfreeze-v57"),
+    ("script", "rimalab-word-render-recovery-and-normal-timer-v78"),
+    ("style", "rimalab-hints-single-owner-v92"),
+]:
+    pattern = re.compile(r'<'+tag+r'\\s+id="'+re.escape(block_id)+r'">.*?</'+tag+r'>', re.S)
+    h, removed = pattern.subn('', h)
+    if removed != 1:
+        raise SystemExit(f"V95_FAIL: cleanup {block_id}: expected 1 block, found {removed}")
 
 # Strong specificity for hidden list scroll area in landscape; preserve touch scrolling.
 h = h.replace("</body>", "\n" + player_css + "\n</body>", 1) if "</body>" in h else h + "\n" + player_css
