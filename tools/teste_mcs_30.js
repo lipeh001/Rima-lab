@@ -2,7 +2,9 @@
 'use strict';
 // 50 simulated MC personas: seeded-random, exploratory UI journeys across modes, favorites, beats and orientation.
 // These are browser simulations using fixtures, not physical devices or live Jamendo audio.
-const fs=require('fs'),path=require('path'),{chromium}=require('playwright');
+const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),assert=require('assert');
+function personaPassed(localErrors){return localErrors.length===0;}
+assert.strictEqual(personaPassed([]),true);assert.strictEqual(personaPassed(['simulated pageerror']),false);
 const root=path.resolve(process.argv[2]||'.');
 const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
 const errors=[],results=[],seed=0x51a7c0de; let rngState=seed; const rnd=()=>{rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296};
@@ -223,9 +225,11 @@ const shim=String.raw`<script>(()=> {
     await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
     personaActions.push('navigation:return-to-treino');
    }
-   if(localErrors.length)errors.push({bot,errors:localErrors});
-   results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:true});
-   console.log('PERSONA_OK '+bot+'/50 '+JSON.stringify({viewport:wide?'landscape':'portrait',mode:modeName,category,actions:personaActions}));
+   const personaOk=personaPassed(localErrors);
+   if(!personaOk)errors.push({bot,errors:localErrors});
+   results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:personaOk});
+   if(personaOk)console.log('PERSONA_OK '+bot+'/50 '+JSON.stringify({viewport:wide?'landscape':'portrait',mode:modeName,category,actions:personaActions}));
+   else console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:localErrors,actions:personaActions}));
    }catch(e){
     const message=String(e&&e.message||e);
     errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,actions:personaActions});
@@ -234,11 +238,18 @@ const shim=String.raw`<script>(()=> {
    }finally{await page.close().catch(()=>{});}
   }
  } finally {await browser.close();}
+ if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
  const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,errors,personas:results};
  fs.writeFileSync(path.join(root,'mc-persona-report.json'),JSON.stringify(report,null,2));
  console.log('MC_PERSONA_REPORT_WRITTEN '+path.join(root,'mc-persona-report.json'));
  console.log('50 MC SIMULATION RESULTS seed='+seed+' : '+JSON.stringify(results));
- if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
  console.log('50 persona sessions executed with per-persona error isolation; report distinguishes passing and failing journeys across modes, selection, favorites, hints, BPM, player, orientation transitions and navigation.');
-})().catch(e=>{console.error('50 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
+})().catch(e=>{
+ const message=String(e&&e.stack||e);
+ errors.push({run:'fatal',message});
+ if(results.length!==50&&!errors.some(x=>x.run==='coverage'))errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
+ const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,errors,personas:results};
+ try{fs.writeFileSync(path.join(root,'mc-persona-report.json'),JSON.stringify(report,null,2));console.log('MC_PERSONA_REPORT_WRITTEN '+path.join(root,'mc-persona-report.json'));}catch(writeError){console.error('REPORT_WRITE_FAILED',String(writeError));}
+ console.error('50 MC SIMULATION ABORTED:',message);process.exit(1)
+});
