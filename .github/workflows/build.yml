@@ -509,6 +509,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
         run: node tools/teste_mcs_30.js "$BUILD_DIR"
       - name: Exportar HTML e catálogo para revisão
+        if: false # Audit-only: compile/sign APK later on explicit request
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
           cp "$BUILD_DIR/app/src/main/assets/rima-lab.html" "$GITHUB_WORKSPACE/review/rima-lab.html"
@@ -520,11 +521,13 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Aceitar licenças do Android
+        if: false # Audit-only: compile/sign APK later on explicit request
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
       - name: Compilar APK
+        if: false # Audit-only: compile/sign APK later on explicit request
         shell: bash
         run: |
           cd "$BUILD_DIR"
@@ -537,6 +540,7 @@ jobs:
           path: out/RimaLab.apk
           if-no-files-found: error
       - name: Gerar APK release para assinatura de produção
+        if: false # Audit-only: compile/sign APK later on explicit request
         shell: bash
         run: |
           set -euo pipefail
@@ -554,6 +558,7 @@ jobs:
           test -s "$GITHUB_WORKSPACE/out/RimaLab-release-unsigned.apk"
           echo "APK release gerado."
       - name: Assinar APK release com chave de produção (V2/V3)
+        if: false # Audit-only: compile/sign APK later on explicit request
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
