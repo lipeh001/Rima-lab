@@ -170,6 +170,7 @@ const shim=String.raw`<script>(()=> {
    }
    if(localErrors.length)errors.push({bot,errors:localErrors});
    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:true});
+   console.log('PERSONA_OK '+bot+'/50 '+JSON.stringify({viewport:wide?'landscape':'portrait',mode:modeName,category,actions:personaActions}));
    }catch(e){
     const message=String(e&&e.message||e);
     errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,actions:personaActions});
