@@ -72,9 +72,14 @@ hp.write_text(s,encoding="utf-8")
 
 gp=root/"app/build.gradle"
 g=gp.read_text(encoding="utf-8")
-if "versionCode 28" in g:g=g.replace("versionCode 28","versionCode 29",1)
-elif "versionCode 29" not in g:raise SystemExit("VISUAL_V10_FAIL: versionCode 28")
-if "versionName '2.9.1'" in g:g=g.replace("versionName '2.9.1'","versionName '2.9.2'",1)
-elif "versionName '2.9.2'" not in g:raise SystemExit("VISUAL_V10_FAIL: versionName 2.9.1")
+# Accept Gradle Groovy/Kotlin-style spacing and assignment variants.
+m=re.search(r"(?m)^\s*versionCode\s*(?:=\s*)?(\d+)",g)
+if not m: raise SystemExit("VISUAL_V10_FAIL: versionCode directive not found")
+vc=int(m.group(1))
+if vc<29:g=g[:m.start(1)]+"29"+g[m.end(1):]
+m=re.search(r"(?m)^\s*versionName\s*(?:=\s*)?['\"]([^'\"]+)['\"]",g)
+if not m: raise SystemExit("VISUAL_V10_FAIL: versionName directive not found")
+vn=m.group(1)
+if vn=="2.9.1":g=g[:m.start(1)]+"2.9.2"+g[m.end(1):]
 gp.write_text(g,encoding="utf-8")
 print("VISUAL_V10_OK")
