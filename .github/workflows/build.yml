@@ -488,7 +488,16 @@ jobs:
               raise SystemExit(f"VERSAO_INVALIDA: esperado 3.6.4/code106, recebido {name}/code{code}.")
           print("VERSÃO VALIDADA: 3.6.4 / versionCode 106")
           PY
+      - name: Instalar Playwright e Chromium para simulação das 30 MCs
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/rimalab-mc" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/rimalab-mc/node_modules/.bin/playwright" install --with-deps chromium
       - name: Simular 30 MCs em retrato, paisagem e troca de categorias
+        shell: bash
+        env:
+          NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
         run: node tools/teste_mcs_30.js "$BUILD_DIR"
       - name: Exportar HTML e catálogo para revisão
         run: |
