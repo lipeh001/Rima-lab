@@ -14,7 +14,7 @@ const checks = [
   ['catálogo mantém construção da lista e limite configurado, com seed embutido opcional', h.includes('function zBuild(st){') && h.includes('ZLIB[st][1]=') && (h.includes('RIMA_CATALOG_SEED_V8=') || h.includes('function zJm(st)'))],
   ['15 novas buscas de boom bap voltadas a batalha foram adicionadas', h.includes('rap de batalha instrumental brasileiro') && h.includes('hardcore east coast rap instrumental')],
   ['Jamendo percorre todas as buscas da categoria', h.includes('ZSG[st]+1<ZQ[st].length)')],
-  ['início do treino contém validação de seleção e aviso ao usuário', h.includes('Selecione um beat para começar o treino.') && /function lvStart\\(\\)[\\s\\S]{0,1600}Selecione um beat para começar o treino\\./.test(h)]
+  ['início do treino bloqueia execução sem beat selecionado e exibe aviso', h.includes("function lvStart(){ZNR=1;if(ZS.k!='syn'&&!ZS.key){zFlash('Escolha um beat da lista (Boom bap, Trap ou Drill).');") && h.includes("$('#bp').scrollIntoView({behavior:'smooth'})")],
 ];
 let bad=0;
 for(const [name,ok] of checks){console.log((ok?'OK  ':'FAIL ')+name);if(!ok)bad++;}
