@@ -546,6 +546,62 @@ jobs:
           test -s "$SEED"
           node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
           echo "AUDIT_BUILD_READY: patches V87/V88/V89, Favorites download busy runtime and seed 88/77/74 verified."
+      - uses: actions/setup-java@v4
+        name: Preparar Java 17 para APK debug
+        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Aceitar licenças Android para APK debug
+        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        name: Preparar Gradle 8.7 para APK debug
+        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
+        with:
+          gradle-version: 8.7
+      - name: Compilar APK debug antecipadamente
+        id: compile_debug_apk
+        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$BUILD_DIR"
+          gradle --no-daemon assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          apk = Path(sys.argv[1])
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              if "AndroidManifest.xml" not in names:
+                  raise SystemExit("APK inválido: AndroidManifest.xml ausente")
+              if not any(n.startswith("classes") and n.endswith(".dex") for n in names):
+                  raise SystemExit("APK inválido: classes.dex ausente")
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"APK inválido: entrada corrompida {bad}")
+          if apk.stat().st_size < 100_000:
+              raise SystemExit(f"APK inesperadamente pequeno: {apk.stat().st_size} bytes")
+          print(f"APK DEBUG VALIDADO: {apk.stat().st_size} bytes")
+          PY
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$APK" "$GITHUB_WORKSPACE/out/RimaLab.apk"
+          sha256sum "$GITHUB_WORKSPACE/out/RimaLab.apk" | tee "$GITHUB_WORKSPACE/out/RimaLab.apk.sha256"
+      - name: Publicar APK debug instalável
+        if: ${{ always() && hashFiles('out/RimaLab.apk') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: RimaLab-debug-apk
+          path: |
+            out/RimaLab.apk
+            out/RimaLab.apk.sha256
+          if-no-files-found: error
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: always()
