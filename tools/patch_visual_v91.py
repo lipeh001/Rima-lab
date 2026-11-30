@@ -17,6 +17,12 @@ for id in remove_ids:
  pat=re.compile(r'<(?:style|script) id="'+re.escape(id)+r'">.*?</(?:style|script)>',re.S)
  h,n=pat.subn('',h)
  if n!=1:raise SystemExit(f'V91_FAIL: expected one block {id}, found {n}')
+# Redirect the legacy list-resize helper to the unified owner so it cannot
+# reapply V86 sizing after a viewport change.
+fm=re.search(r'function fixLandscapeList\\(\\)[\\s\\S]*?\\n\\}',h)
+if not fm: raise SystemExit('V91_FAIL: fixLandscapeList legacy helper ausente')
+if 'rima-live-landscape' not in fm.group(0): raise SystemExit('V91_FAIL: helper inesperado; abortando')
+h=h[:fm.start()]+'function fixLandscapeList(){if(window.rimaV91RefreshLiveLandscape)window.rimaV91RefreshLiveLandscape();}'+h[fm.end():]
 css=r'''<style id="rimalab-unified-live-landscape-v91">
 /* V91: consolidate live landscape layout; V82 content/list styling remains, conflicting owners are removed. */
 #lv:not([hidden]) #stg.stage #rm:empty{display:none!important;margin:0!important;padding:0!important;height:0!important;min-height:0!important}
