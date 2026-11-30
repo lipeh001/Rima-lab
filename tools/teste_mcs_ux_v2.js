@@ -239,7 +239,7 @@ async function selectTrack(page, rootSelector, index, actions, label, visual, er
       const selectedRow = rows[index];
       const button = selectedRow && selectedRow.querySelector('.mc');
       const state = window.ZS;
-      const normalize = value => String(value || '').replace(/\\s+/g, ' ').trim();
+      const normalize = value => String(value || '').replace(/\s+/g, ' ').trim();
       return !!button && !!state && state.k === 'lib' && state.i === index &&
         state.s === category && normalize(state.name) === expected;
     }, { root: rootSelector, index: index, expected: title, category: expectedCategory }, { timeout: 8000 });
@@ -440,6 +440,11 @@ async function runPersona(browser, bot, globalCounters) {
     assertOk(await secondFavoriteDownload.isEnabled(), 'Favoritos: download do segundo favorito está desabilitado sem motivo.');
     const favDownloadStart = Date.now();
     await secondFavoriteDownload.click({ timeout: 7000 });
+    const favoriteDownloadBusy = await page.waitForFunction((key) => {
+      const button = document.querySelector('[data-rima-fav-download="' + key + '"]');
+      return !!button && button.classList.contains('busy');
+    }, favoriteKey2, { timeout: 2000 }).then(() => true).catch(() => false);
+    assertOk(favoriteDownloadBusy, 'Download nos Favoritos: o feedback de processamento não apareceu.');
     await page.waitForFunction((key) => {
       const button = document.querySelector('[data-rima-fav-download="' + key + '"]');
       return !!button && button.classList.contains('ok') && /Salvo no celular/i.test(button.getAttribute('aria-label') || '');
@@ -447,7 +452,7 @@ async function runPersona(browser, bot, globalCounters) {
     const favoriteDownloadLatency = Date.now() - favDownloadStart;
     assertOk(favoriteDownloadLatency <= 500, 'Download nos Favoritos levou ' + favoriteDownloadLatency + 'ms (limite 500ms).');
     metrics.downloadLatenciesMs.push(favoriteDownloadLatency);
-    actions.push({ action: 'download:favorites-row', result: 'saved', latencyMs: favoriteDownloadLatency });
+    actions.push({ action: 'download:favorites-row', result: 'saved', latencyMs: favoriteDownloadLatency, busyFeedback: favoriteDownloadBusy });
 
     // 5) Favorites playlist: start from a favorite, shuffle, next/previous and repeat.
     const favoriteTitles = await page.locator('#bp .rima-v43-fav-row [data-v43-play] b').allInnerTexts();
@@ -495,7 +500,7 @@ async function runPersona(browser, bot, globalCounters) {
       await repeatButton.click({ timeout: 7000 });
       await page.waitForFunction((expected) => document.querySelector('#pwrp')?.getAttribute('aria-label') === expected, repeatExpected[i], { timeout: 5000 });
     }
-    actions.push({ action: 'playlist:repeat-one-all-off', result: 'passed' });
+    actions.push({ action: 'playlist:repeat-one-all-off', result: 'passed', states: repeatExpected });
 
     // 6) Player controls: play/pause bridge state, seek buttons and persistent controls.
     const player = page.locator('#pbar');
@@ -508,11 +513,13 @@ async function runPersona(browser, bot, globalCounters) {
     await page.waitForTimeout(120);
     const mediaStates = await page.evaluate(() => window.__auditNative.mediaStates.map(x => x.state));
     assertOk(mediaStates.includes(0) && mediaStates.includes(1), 'Player: pausa/retomada não atualizou o estado de mídia.');
+    actions.push({ action: 'player:play-pause', result: 'passed', states: mediaStates });
     const seekForward = player.locator('button[aria-label="Avançar 10 segundos"]');
     const seekBack = player.locator('button[aria-label="Voltar 10 segundos"]');
     assertOk(await seekForward.isVisible() && await seekBack.isVisible(), 'Player: controles de avanço/retrocesso não estão visíveis.');
     await seekForward.click({ timeout: 7000 });
     await seekBack.click({ timeout: 7000 });
+    actions.push({ action: 'player:seek-forward-back', result: 'passed' });
     actions.push({ action: 'player:play-pause-seek-forward-back', result: 'passed' });
 
     // 7) Category queue: switching back from favorites must restore category context.
@@ -781,20 +788,36 @@ async function runPersona(browser, bot, globalCounters) {
     modesCovered: Array.from(new Set(personas.map(p => p.mode))),
     coverage: {
       trainingModeSelection: personas.filter(p => p.actions.some(a => a.action === 'training:select-mode')).length,
-      catalogSelection: personas.filter(p => p.actions.some(a => a.action === 'catalog:select-beat-1')).length,
-      favoritesAddAndView: personas.filter(p => p.actions.some(a => a.action === 'favorites:open-list')).length,
-      categoryAndFavoriteDownloads: personas.filter(p => p.actions.some(a => a.action === 'download:favorites-row')).length,
+      catalogCategorySelection: personas.filter(p => p.actions.some(a => a.action === 'catalog:select-category')).length,
+      licensedBeatSelection: personas.filter(p => p.actions.some(a => a.action === 'catalog:select-beat-1') && a.action === 'catalog:select-beat-2').length,
+      twoFavoritesAdded: personas.filter(p => p.actions.some(a => a.action === 'favorites:add-first') && p.actions.some(a => a.action === 'favorites:add-second')).length,
+      favoritesRemoveAndReAdd: personas.filter(p => p.actions.some(a => a.action === 'favorites:remove-from-playlist') && p.actions.some(a => a.action === 'favorites:re-add-to-queue')).length,
+      favoritesListOpen: personas.filter(p => p.actions.some(a => a.action === 'favorites:open-list')).length,
+      categoryDownload: personas.filter(p => p.actions.some(a => a.action === 'download:category-row')).length,
+      categoryDownloadBusyFeedback: personas.filter(p => p.actions.some(a => a.action === 'download:category-row' && a.busyFeedback === true)).length,
+      favoritesDownload: personas.filter(p => p.actions.some(a => a.action === 'download:favorites-row')).length,
+      favoritesDownloadBusyFeedback: personas.filter(p => p.actions.some(a => a.action === 'download:favorites-row' && a.busyFeedback === true)).length,
+      downloadLatencyRecorded: personas.filter(p => Array.isArray(p.metrics.downloadLatenciesMs) && p.metrics.downloadLatenciesMs.length >= 2 && p.metrics.downloadLatenciesMs.every(ms => ms <= 500)).length,
       offlinePlayback: personas.filter(p => p.actions.some(a => a.action === 'offline:play-saved-track-without-network')).length,
-      favoritesPlaylistShuffleRepeat: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous') && p.actions.some(a => a.action === 'playlist:repeat-one-all-off')).length,
-      categoryPlaylistShuffle: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next')).length,
-      playerControls: personas.filter(p => p.actions.some(a => a.action === 'player:play-pause-seek-forward-back')).length,
-      bpmPolicy: personas.filter(p => p.actions.some(a => a.action === 'bpm:real-audio-read-only-policy')).length,
-      rhymeHints: personas.filter(p => p.actions.some(a => a.action === 'hints:disable')).length,
-      orientation: personas.filter(p => p.actions.some(a => a.action === 'orientation:portrait-landscape-roundtrip')).length,
+      favoritesPlaylistStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-start')).length,
+      favoritesShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous')).length,
+      repeatCycle: personas.filter(p => p.actions.some(a => a.action === 'playlist:repeat-one-all-off' && Array.isArray(a.states) && a.states.length === 3)).length,
+      categoryPlaylistShuffleNext: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next')).length,
+      playerPlayPause: personas.filter(p => p.actions.some(a => a.action === 'player:play-pause')).length,
+      playerSeekForwardBack: personas.filter(p => p.actions.some(a => a.action === 'player:seek-forward-back')).length,
+      bpmReadOnlyPolicy: personas.filter(p => p.actions.some(a => a.action === 'bpm:real-audio-read-only-policy')).length,
+      rhymeHintsContent: personas.filter(p => p.actions.some(a => a.action === 'hints:enable') && p.actions.some(a => a.action === 'hints:disable')).length,
+      orientationRoundTrip: personas.filter(p => p.actions.some(a => a.action === 'orientation:portrait-landscape-roundtrip')).length,
+      stageFavoritesSync: personas.filter(p => p.actions.some(a => a.action === 'favorites:sync-setup-to-stage') && p.actions.some(a => a.action === 'favorites:remove-from-live-stage')).length,
+      stageBack: personas.filter(p => p.actions.some(a => a.action === 'navigation:stage-back')).length,
       aulasLessonToDrill: personas.filter(p => p.actions.some(a => a.action === 'aulas:lesson-to-live-drill')).length,
-      battleAgainstApp: personas.filter(p => p.actions.some(a => a.action === 'battle:contra-app-stage')).length,
-      battleWithFriend: personas.filter(p => p.actions.some(a => a.action === 'battle:friend-round-start')).length,
-      stageBackAndReturn: personas.filter(p => p.actions.some(a => a.action === 'navigation:stage-back')).length
+      aulasReturn: personas.filter(p => p.actions.some(a => a.action === 'aulas:live-drill-return')).length,
+      battleAgainstAppStartAndBack: personas.filter(p => p.actions.some(a => a.action === 'battle:contra-app-stage') && p.actions.some(a => a.action === 'battle:contra-app-back-to-menu')).length,
+      battleWithFriendRoundAndBack: personas.filter(p => p.actions.some(a => a.action === 'battle:friend-round-start') && p.actions.some(a => a.action === 'battle:friend-back-to-menu')).length,
+      trainingReturn: personas.filter(p => p.actions.some(a => a.action === 'navigation:return-to-training')).length,
+      javascriptErrorsClean: personas.filter(p => p.ok && p.errorCount === 0).length,
+      visualGeometrySnapshots: personas.filter(p => p.visual.filter(v => v && v.viewport).length >= 5).length,
+      screenshotEvidence: personas.filter(p => p.screenshots.length >= 6).length
     },
     personas: personas
   };
