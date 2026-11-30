@@ -517,3 +517,5 @@ jobs:
 # Re-run after V54 battle action diagnostic
 
 # Re-run after V54 interaction assertion corrections
+
+# Trigger fresh regression run after Jamendo fallback fix
