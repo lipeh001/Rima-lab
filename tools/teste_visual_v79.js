@@ -17,8 +17,10 @@ assert(html.includes('window.rimaSetExerciseHintsV79=renderHints'),'renderer de 
 assert(html.includes('const oldAtq=window.atqBar;'),'modo ataque/resposta não integra as dicas');
 assert(html.includes("window.__rimaExerciseHintsV76=Array.isArray(words)?words.slice(0,5):[];"),'lista de dicas não é atualizada de forma central');
 assert(html.includes('animation-duration:var(--rima-v79-marquee-duration,18s)!important;'),'duração de animação não sobrepõe shorthand V77');
-const marqueeRule=html.match(/#pbar #pwn \\.rima-v77-title-track\\{([^}]+)\\}/);
-assert(!!marqueeRule&&/animation-name:rima-v77-title-scroll!important/.test(marqueeRule[1])&&/animation-duration:var\\(--rima-v79-marquee-duration,18s\\)!important/.test(marqueeRule[1]),'regra V79 não substitui efetivamente o shorthand V77');
+const marqueeRuleStart=html.indexOf('#pbar #pwn .rima-v77-title-track{');
+const marqueeRuleEnd=marqueeRuleStart>=0?html.indexOf('}',marqueeRuleStart):-1;
+const marqueeRule=marqueeRuleStart>=0&&marqueeRuleEnd>marqueeRuleStart?html.slice(marqueeRuleStart,marqueeRuleEnd+1):'';
+assert(!!marqueeRule&&marqueeRule.includes('animation-name:rima-v77-title-scroll!important')&&marqueeRule.includes('animation-duration:var(--rima-v79-marquee-duration,18s)!important'),'regra V79 não substitui efetivamente o shorthand V77');
 assert(html.includes('window.rimaPlayerTitleRefreshV79=refresh;'),'refresh do player não está ligado');
 assert(html.includes('#cb.rima-v79-word-wrap.rima-v79-very-long'),'CSS para palavras longas não existe');
 assert(html.includes('text-wrap:balance!important'),'quebra harmônica de duas linhas ausente');
