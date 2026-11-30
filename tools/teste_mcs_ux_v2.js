@@ -156,9 +156,14 @@ async function inspectVisual(page, label) {
     const word = stage && stage.querySelector('#cb');
     const playerTitle = player && player.querySelector('#pwn');
     const titleStyle = playerTitle ? getComputedStyle(playerTitle) : null;
+    const nav = document.querySelector('nav');
+    const navRect = visible(nav) ? rect(nav) : null;
     const stageRect = visible(stage) ? rect(stage) : null;
     const wordRect = visible(word) ? rect(word) : null;
     const playerRect = playerVisible ? rect(player) : null;
+    const wordOverflow = !!(visible(word) && word.scrollWidth > word.clientWidth + 2);
+    const stagePlayerOverlap = !!(stageRect && playerRect && stageRect.bottom > playerRect.y + 2);
+    const playerNavOverlap = !!(playerRect && navRect && playerRect.bottom > navRect.y + 2);
     return {
       label: name,
       viewport: { width: innerWidth, height: innerHeight },
@@ -167,8 +172,12 @@ async function inspectVisual(page, label) {
       stage: stageRect,
       word: wordRect,
       player: playerRect,
+      nav: navRect,
       playerVisible: playerVisible,
-      playerTitle: playerTitle ? String(playerTitle.textContent || '').replace(/\\s+/g, ' ').trim() : '',
+      wordOverflow: wordOverflow,
+      stagePlayerOverlap: stagePlayerOverlap,
+      playerNavOverlap: playerNavOverlap,
+      playerTitle: playerTitle ? String(playerTitle.textContent || '').replace(/\s+/g, ' ').trim() : '',
       playerTitleClipped: !!(playerTitle && playerTitle.scrollWidth > playerTitle.clientWidth + 2),
       playerTitleTextOverflow: titleStyle ? titleStyle.textOverflow : '',
       playerControls: controls.length,
@@ -184,11 +193,14 @@ async function inspectVisual(page, label) {
     assertOk(result.stage.width >= 180 && result.stage.height >= 120, label + ': palco com dimensões insuficientes');
     assertOk(result.stage.x >= -1 && result.stage.right <= result.viewport.width + 2, label + ': palco cortado horizontalmente');
   }
+  if (result.word) assertOk(!result.wordOverflow, label + ': palavra principal transbordando sua área.');
   if (result.playerVisible) {
     assertOk(result.player.width >= Math.min(250, result.viewport.width - 16), label + ': player estreito demais');
     assertOk(result.player.x >= -1 && result.player.right <= result.viewport.width + 2, label + ': player fora da viewport');
     assertOk(result.playerControlsOutsideViewport.length === 0, label + ': controles do player fora da viewport');
     assertOk(result.playerControlOverlaps.length === 0, label + ': controles do player sobrepostos');
+    assertOk(!result.stagePlayerOverlap, label + ': player está sobrepondo a área do palco.');
+    assertOk(!result.playerNavOverlap, label + ': player está sobrepondo a navegação inferior.');
   }
   assertOk(result.favoriteRowsOutsideViewport.length === 0, label + ': linhas de Favoritos cortadas');
   return result;
@@ -215,7 +227,7 @@ async function selectTrack(page, rootSelector, index, actions, label) {
   await button.click({ timeout: 8000 });
   await page.waitForFunction((expected) => {
     const titleNode = document.querySelector('#pwn');
-    return !!titleNode && String(titleNode.textContent || '').replace(/\\s+/g, ' ').trim().indexOf(expected) >= 0;
+    return !!titleNode && String(titleNode.textContent || '').replace(/\s+/g, ' ').trim().indexOf(expected) >= 0;
   }, title, { timeout: 10000 });
   actions.push({ action: label, result: 'selected', beat: title });
   return { row: row, title: title };
@@ -403,13 +415,13 @@ async function runPersona(browser, bot, globalCounters) {
     await favNext.click({ timeout: 7000 });
     await page.waitForFunction((previous) => {
       const title = document.querySelector('#pwn');
-      return !!title && String(title.textContent || '').replace(/\\s+/g, ' ').trim() !== String(previous || '').replace(/\\s+/g, ' ').trim();
+      return !!title && String(title.textContent || '').replace(/\s+/g, ' ').trim() !== String(previous || '').replace(/\s+/g, ' ').trim();
     }, favoritePlayerTitle, { timeout: 7000 });
     const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
     assertOk(favoriteTitles.some(t => cleanText(t) === cleanText(shuffledFavoriteTitle)), 'Aleatório nos Favoritos saiu da playlist salva.');
     assertOk(cleanText(shuffledFavoriteTitle) !== cleanText(favoritePlayerTitle), 'Aleatório nos Favoritos não avançou para outra faixa da fila.');
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
-    await page.waitForFunction((expected) => cleanText(document.querySelector('#pwn')?.textContent) === cleanText(expected), favoritePlayerTitle, { timeout: 7000 });
+    await page.waitForFunction((expected) => String(document.querySelector('#pwn')?.textContent || '').replace(/\s+/g, ' ').trim() === String(expected || '').replace(/\s+/g, ' ').trim(), favoritePlayerTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
 
     const secondHeart = page.locator('#bp .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-heart]');
@@ -466,7 +478,7 @@ async function runPersona(browser, bot, globalCounters) {
     await favNext.click({ timeout: 7000 });
     await page.waitForFunction((previous) => {
       const title = document.querySelector('#pwn');
-      return !!title && String(title.textContent || '').replace(/\\s+/g, ' ').trim() !== String(previous || '').replace(/\\s+/g, ' ').trim();
+      return !!title && String(title.textContent || '').replace(/\s+/g, ' ').trim() !== String(previous || '').replace(/\s+/g, ' ').trim();
     }, categoryTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle) });
 
@@ -499,6 +511,8 @@ async function runPersona(browser, bot, globalCounters) {
       return !!b && /ligada/i.test(b.textContent) && b.classList.contains('on');
     }, null, { timeout: 5000 });
     const hintContent = cleanText(await page.locator('#rm').innerText().catch(() => ''));
+    assertOk(hintContent.length > 0, 'Dicas: a chave ligou, mas nenhum conteúdo de rima foi exibido.');
+    assertOk(await page.locator('#rm').isVisible(), 'Dicas: área de conteúdo não ficou visível.');
     actions.push({ action: 'hints:enable', result: 'enabled', content: hintContent.slice(0, 120) });
     await hintButton.click({ timeout: 7000 });
     await page.waitForFunction(() => {
