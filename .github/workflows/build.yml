@@ -144,6 +144,7 @@ on:
       - 'tools/teste_visual_v84.js'
       - 'tools/teste_visual_v85.js'
       - 'tools/teste_mcs_30.js'
+      - 'tools/teste_mcs_ux_v2.js'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
   cancel-in-progress: true
@@ -154,7 +155,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Extrair projeto
@@ -513,12 +514,23 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
         run: node tools/teste_mcs_30.js "$BUILD_DIR"
+      - name: Verificar sintaxe da bateria UX V2
+        shell: bash
+        run: node --check tools/teste_mcs_ux_v2.js
+      - name: Executar bateria profunda UX V2 — 50 personas completas
+        if: always()
+        shell: bash
+        env:
+          NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
+        run: node tools/teste_mcs_ux_v2.js "$BUILD_DIR"
       - name: Exportar HTML, catálogo e relatório das 50 personas
         if: always()
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
           cp "$BUILD_DIR/app/src/main/assets/rima-lab.html" "$GITHUB_WORKSPACE/review/rima-lab.html"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
+          if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
+          if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
           cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"
           cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"
           cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.8.8-VALIDADO.txt"
@@ -610,10 +622,10 @@ jobs:
           path: out/RimaLab-release-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && hashFiles('review/*') != '' }}
+        if: ${{ always() && hashFiles('review/**') != '' }}
         with:
           name: RimaLab-review
-          path: review/*
+          path: review/**
           if-no-files-found: error
 
 # V54 lexical-global test fix
