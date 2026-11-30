@@ -443,8 +443,8 @@ async function runPersona(browser, bot, globalCounters) {
     const favDownloadStart = Date.now();
     await secondFavoriteDownload.click({ timeout: 7000 });
     const favoriteDownloadBusy = await page.waitForFunction((key) => {
-      const button = document.querySelector('[data-rima-fav-download="' + key + '"]');
-      const row = button && button.closest('.rima-v43-fav-row');
+      const row = document.querySelector('#bp .rima-v43-fav-row[data-key="' + key + '"]');
+      const button = row && row.querySelector('[data-rima-fav-download]');
       const status = row && row.querySelector('.rima-v48-fav-status');
       return !!button && button.classList.contains('busy') && button.disabled &&
         !!status && /SALVANDO NO CELULAR/i.test(status.textContent || '');
@@ -452,11 +452,11 @@ async function runPersona(browser, bot, globalCounters) {
     assertOk(favoriteDownloadBusy, 'Download nos Favoritos: botão e texto busy não foram sincronizados na lista.');
     const busyDownloadCount = await page.evaluate((key) => window.__auditNative.downloads.filter(d => d.key === key).length, favoriteKey2);
     assertOk(busyDownloadCount === 1, 'Download nos Favoritos: toque rápido no estado busy duplicou o pedido nativo.');
-    const busyFavoriteButton = page.locator('[data-rima-fav-download="' + favoriteKey2 + '"]');
+    const busyFavoriteButton = favDownloadButtons.nth(1);
     assertOk(await busyFavoriteButton.isDisabled(), 'Download nos Favoritos: botão busy não bloqueia toque repetido.');
     await page.waitForFunction((key) => {
-      const button = document.querySelector('[data-rima-fav-download="' + key + '"]');
-      const row = button && button.closest('.rima-v43-fav-row');
+      const row = document.querySelector('#bp .rima-v43-fav-row[data-key="' + key + '"]');
+      const button = row && row.querySelector('[data-rima-fav-download]');
       const status = row && row.querySelector('.rima-v48-fav-status');
       return !!button && button.classList.contains('ok') && /Salvo no celular/i.test(button.getAttribute('aria-label') || '') &&
         !!status && /SALVO NO CELULAR/i.test(status.textContent || '');
