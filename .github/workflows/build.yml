@@ -480,7 +480,7 @@ jobs:
         run: |
           node tools/teste_visual_v87.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
-      - name: Confirmar versão final 3.6.4 após patch V86
+      - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
           python3 - "$BUILD_DIR/app/build.gradle" <<'PY'
@@ -503,7 +503,7 @@ jobs:
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/rimalab-mc" --no-save playwright@1.56.1
           "$RUNNER_TEMP/rimalab-mc/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Simular 30 MCs em retrato, paisagem e troca de categorias
+      - name: Simular 50 MCs em jornadas orgânicas, modos, favoritos e rotação
         shell: bash
         env:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
