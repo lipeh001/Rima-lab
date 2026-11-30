@@ -79,7 +79,7 @@ replacement=r''' function favoriteDownloadMarkup(t){
  function downloadFavorite(key){
   const k=String(key||''),api=window.rimaDownloadByKey;
   if(typeof api!=='function')return;
-  api(k);setTimeout(()=>syncFavoriteDownloads(k),80);
+  api(k);syncFavoriteDownloads(k);setTimeout(()=>syncFavoriteDownloads(k),80);
  }
  window.rimaV47SyncFavoriteDownloads=syncFavoriteDownloads;
  window.zDlFavorite=downloadFavorite;
