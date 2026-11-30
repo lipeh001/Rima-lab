@@ -144,6 +144,10 @@ on:
       - 'tools/teste_visual_v84.js'
       - 'tools/teste_visual_v85.js'
       - 'tools/teste_mcs_30.js'
+concurrency:
+  group: rimalab-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   actions: read
   contents: read
