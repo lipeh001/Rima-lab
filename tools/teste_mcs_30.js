@@ -234,6 +234,9 @@ const shim=String.raw`<script>(()=> {
    }finally{await page.close().catch(()=>{});}
   }
  } finally {await browser.close();}
+ const report={seed,createdAt:new Date().toISOString(),attempted:results.length,passed:results.filter(x=>x.ok===true).length,failed:results.filter(x=>x.ok===false).length,errors,personas:results};
+ fs.writeFileSync(path.join(root,'mc-persona-report.json'),JSON.stringify(report,null,2));
+ console.log('MC_PERSONA_REPORT_WRITTEN '+path.join(root,'mc-persona-report.json'));
  console.log('50 MC SIMULATION RESULTS seed='+seed+' : '+JSON.stringify(results));
  if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
