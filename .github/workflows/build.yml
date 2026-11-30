@@ -163,6 +163,8 @@ on:
       - 'tools/teste_rimalab_v95.js'
       - 'tools/patch_rimalab_v96.py'
       - 'tools/teste_rimalab_v96.js'
+      - 'tools/patch_rimalab_stability.py'
+      - 'tools/teste_rimalab_stability.js'
       - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
@@ -645,6 +647,13 @@ jobs:
         shell: bash
         run: |
           node tools/teste_rimalab_v96.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Estabilizar fila do player, recuperação de áudio e tipografia
+        run: python3 tools/patch_rimalab_stability.py "$BUILD_DIR"
+      - name: Validar correções consolidadas de runtime
+        shell: bash
+        run: |
+          node tools/teste_rimalab_stability.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
