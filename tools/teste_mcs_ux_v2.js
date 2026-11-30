@@ -112,7 +112,7 @@ const fixtureBootstrap = [
   'window.RimaNative={',
   'chave:function(){return "rimalab-ux-v2-fixture-key";},',
   'buscar:function(style,url){window.__auditNative.searchCalls.push({style:style,url:url});setTimeout(function(){if(window.__jm)window.__jm(style,JSON.stringify({results:[]}));},0);},',
-  'baixar:function(key,source,permission){const started=performance.now();window.__auditNative.downloads.push({key:String(key),source:String(source||""),permission:permission,startedAt:started});setTimeout(function(){if(window.__dl)window.__dl(String(key),"ok",permission);const item=window.__auditNative.downloads[window.__auditNative.downloads.length-1];if(item&&item.key===String(key))item.completedAt=performance.now();},35);},',
+  'baixar:function(key,source,permission){const started=performance.now();window.__auditNative.downloads.push({key:String(key),source:String(source||""),permission:permission,startedAt:started});setTimeout(function(){if(window.__dl)window.__dl(String(key),"ok",permission);const item=window.__auditNative.downloads[window.__auditNative.downloads.length-1];if(item&&item.key===String(key))item.completedAt=performance.now();},180);},',
   'apagar:function(key){window.__auditNative.deleted=window.__auditNative.deleted||[];window.__auditNative.deleted.push(String(key));},',
   'lista:function(){return "[]";},',
   'mediaState:function(state,title,duration,current){window.__auditNative.mediaStates.push({state:state,title:title,duration:duration,current:current,at:performance.now()});},',
@@ -442,17 +442,27 @@ async function runPersona(browser, bot, globalCounters) {
     await secondFavoriteDownload.click({ timeout: 7000 });
     const favoriteDownloadBusy = await page.waitForFunction((key) => {
       const button = document.querySelector('[data-rima-fav-download="' + key + '"]');
-      return !!button && button.classList.contains('busy');
+      const row = button && button.closest('.rima-v43-fav-row');
+      const status = row && row.querySelector('.rima-v48-fav-status');
+      return !!button && button.classList.contains('busy') && button.disabled &&
+        !!status && /SALVANDO NO CELULAR/i.test(status.textContent || '');
     }, favoriteKey2, { timeout: 2000 }).then(() => true).catch(() => false);
-    assertOk(favoriteDownloadBusy, 'Download nos Favoritos: o feedback de processamento não apareceu.');
+    assertOk(favoriteDownloadBusy, 'Download nos Favoritos: botão e texto busy não foram sincronizados na lista.');
+    const busyDownloadCount = await page.evaluate((key) => window.__auditNative.downloads.filter(d => d.key === key).length, favoriteKey2);
+    assertOk(busyDownloadCount === 1, 'Download nos Favoritos: toque rápido no estado busy duplicou o pedido nativo.');
+    const busyFavoriteButton = page.locator('[data-rima-fav-download="' + favoriteKey2 + '"]');
+    assertOk(await busyFavoriteButton.isDisabled(), 'Download nos Favoritos: botão busy não bloqueia toque repetido.');
     await page.waitForFunction((key) => {
       const button = document.querySelector('[data-rima-fav-download="' + key + '"]');
-      return !!button && button.classList.contains('ok') && /Salvo no celular/i.test(button.getAttribute('aria-label') || '');
+      const row = button && button.closest('.rima-v43-fav-row');
+      const status = row && row.querySelector('.rima-v48-fav-status');
+      return !!button && button.classList.contains('ok') && /Salvo no celular/i.test(button.getAttribute('aria-label') || '') &&
+        !!status && /SALVO NO CELULAR/i.test(status.textContent || '');
     }, favoriteKey2, { timeout: 2000 });
     const favoriteDownloadLatency = Date.now() - favDownloadStart;
     assertOk(favoriteDownloadLatency <= 500, 'Download nos Favoritos levou ' + favoriteDownloadLatency + 'ms (limite 500ms).');
     metrics.downloadLatenciesMs.push(favoriteDownloadLatency);
-    actions.push({ action: 'download:favorites-row', result: 'saved', latencyMs: favoriteDownloadLatency, busyFeedback: favoriteDownloadBusy });
+    actions.push({ action: 'download:favorites-row', result: 'saved', latencyMs: favoriteDownloadLatency, busyFeedback: favoriteDownloadBusy, busyStatusText: true, duplicateTapBlocked: true });
 
     // 5) Favorites playlist: start from a favorite, shuffle, next/previous and repeat.
     const favoriteTitles = await page.locator('#bp .rima-v43-fav-row [data-v43-play] b').allInnerTexts();
