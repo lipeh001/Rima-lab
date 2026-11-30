@@ -19,5 +19,6 @@ ok(!h.includes('rimalab-startup-unfreeze-v57')&&!h.includes('__rimaStartupUnfree
 ok(!h.includes('__rimaWordRenderV78')&&!h.includes('rimalab-word-render-recovery-and-normal-timer-v78'),'unused V78 marker removed');
 ok(!h.includes('rimalab-hints-single-owner-v92'),'empty V92 style marker removed');
 ok(h.includes('const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br'),'detected downbeat is never rounded backwards by a full early beat');
+ok(h.includes('const q=(an.drop-g0)/br,nearest=Math.round(q),k=Math.abs(q-nearest)<=.04?nearest:Math.ceil(q-.02);td=g0+k*br'),'primary BPM grid does not snap the countdown to an earlier beat');
 ok(h.includes('if(sv){const q=(td-sv.p)/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=sv.p+k*br}'),'saved beat phase cannot snap the countdown before the detected onset');
 console.log('V95_TEST_OK: player, bounded queue recovery, stable word typography and landscape scrolling.');
