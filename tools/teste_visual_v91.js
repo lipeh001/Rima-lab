@@ -20,4 +20,5 @@ assert(runtime.includes("set(lv,'grid-template-columns','minmax(0,1.42fr) minmax
 assert(runtime.includes("set(nav,'display','none')")&&runtime.includes("set(pbar,'bottom','calc(6px + env(safe-area-inset-bottom,0px))')"),'runtime não trata nav/player');
 assert(runtime.includes("observe(body,{attributes:true,attributeFilter:['class']})")&&runtime.includes("observe(lv,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true})"),'runtime não observa ativação/retorno');
 assert(runtime.includes('window.rimaV91RefreshLiveLandscape=schedule'),'refresh V91 ausente');
+assert(html.includes('function fixLandscapeList(){if(window.rimaV91RefreshLiveLandscape)window.rimaV91RefreshLiveLandscape();}'),'helper de resize legado ainda pode sobrescrever V91');
 console.log('V91_TEST_OK: unified live-landscape geometry, independent stage/selector, docked player, legacy owners removed');
