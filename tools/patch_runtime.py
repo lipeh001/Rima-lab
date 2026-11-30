@@ -566,13 +566,4 @@ html_path.write_text(html, encoding="utf-8")
 
 print("RUNTIME_PATCH_OK: voltar à esquerda, R único ampliado, calibração acústica otimizada e pulso de palco alinhado.")
 
-# 17) Sincroniza imediatamente o feedback de download no seletor de Favoritos.
-html = replace_once(
-    html,
-    "function downloadFavorite(key){\n  const k=String(key||''),api=window.rimaDownloadByKey;\n  if(typeof api!=='function')return;\n  api(k);setTimeout(()=>syncFavoriteDownloads(k),80);\n}",
-    "function downloadFavorite(key){\n  const k=String(key||''),api=window.rimaDownloadByKey;\n  if(typeof api!=='function')return;\n  api(k);syncFavoriteDownloads(k);setTimeout(()=>syncFavoriteDownloads(k),80);\n}",
-    "feedback busy imediato na lista de Favoritos"
-)
-html_path.write_text(html, encoding="utf-8")
-print("RUNTIME_PATCH_OK: download de Favoritos renderiza busy e status sem esperar a conclusão.")
-
+# Feedback busy in the V43/V46 Favorites runtime is applied later by patch_visual_v46.py.
