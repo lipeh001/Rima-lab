@@ -84,7 +84,7 @@ once("const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de 
      "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),10000));",
      "audio load timeout")
 once("const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),35000));",
-     "const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),6000));"
+     "const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),6000));",
      "saved recovery timeout")
 
 # Expose a bounded queue-aware skip. Favorites queues contain favorites only; category
@@ -119,7 +119,7 @@ for tag, block_id in [
     ("script", "rimalab-word-render-recovery-and-normal-timer-v78"),
     ("style", "rimalab-hints-single-owner-v92"),
 ]:
-    pattern = re.compile(r'<'+tag+r'\\s+id="'+re.escape(block_id)+r'">.*?</'+tag+r'>', re.S)
+    pattern = re.compile(r'<'+tag+r'\s+id="'+re.escape(block_id)+r'">.*?</'+tag+r'>', re.S)
     h, removed = pattern.subn('', h)
     if removed != 1:
         raise SystemExit(f"V95_FAIL: cleanup {block_id}: expected 1 block, found {removed}")
