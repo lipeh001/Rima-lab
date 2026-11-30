@@ -383,12 +383,19 @@ async function verifyLandscapeHitTargets(page, category, originalViewport, actio
   await waitFor(page, name => !!window.ZS && window.ZS.s === name && document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, otherCategory, 'landscape-category-hit-confirmed', 8000);
   await page.locator('#bq .row .tag.chip').filter({ hasText: category }).first().click({ timeout: 7000 });
   await waitFor(page, name => !!window.ZS && window.ZS.s === name && document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, category, 'landscape-category-restored', 8000);
-  const listScroll = await page.locator('#bq .bsl:not([hidden])').first().evaluate(el => {
-    const before=el.scrollTop,max=Math.max(0,el.scrollHeight-el.clientHeight);
-    el.scrollTop=Math.min(max,Math.max(1,Math.floor(max/2)));
-    return {before,after:el.scrollTop,max,clientHeight:el.clientHeight,scrollHeight:el.scrollHeight};
-  });
-  assertOk(listScroll.max>8 && listScroll.after>listScroll.before, 'Landscape: lista de beats não rola verticalmente dentro do seletor. '+JSON.stringify(listScroll));
+  const landscapeList = page.locator('#bq .bsl:not([hidden])').first();
+  await landscapeList.evaluate(el => { el.scrollTop=0; });
+  const listBefore = await landscapeList.evaluate(el => ({top:el.scrollTop,max:el.scrollHeight-el.clientHeight,clientHeight:el.clientHeight,scrollHeight:el.scrollHeight}));
+  const listBox = await landscapeList.boundingBox();
+  assertOk(!!listBox && listBefore.max>8, 'Landscape: lista de beats não tem uma área rolável real. '+JSON.stringify({listBefore,listBox}));
+  await page.mouse.move(listBox.x+listBox.width/2,listBox.y+listBox.height/2);
+  await page.mouse.wheel(0,420);
+  await page.waitForFunction(() => {
+    const el=document.querySelector('#bq .bsl:not([hidden])');
+    return !!el && el.scrollTop>0;
+  }, null, { timeout: 2500 });
+  const listScroll = await landscapeList.evaluate(el => ({before:0,after:el.scrollTop,max:el.scrollHeight-el.clientHeight,clientHeight:el.clientHeight,scrollHeight:el.scrollHeight}));
+  assertOk(listScroll.after>0 && listScroll.max>8, 'Landscape: gesto de rolagem não moveu a lista de beats. '+JSON.stringify(listScroll));
   actions.push({ action: 'landscape:list-scroll', result: 'passed', geometry: listScroll });
   actions.push({ action: 'landscape:hit-targets-v89-v90', result: 'passed', hintHit: snapshot.hintHit, categoryHit: snapshot.categoryHit });
   actions.push({ action: 'landscape:selector-columns-isolated', result: 'passed', geometry: snapshot });
