@@ -6,17 +6,17 @@ hp=root/'app/src/main/assets/rima-lab.html'
 gp=root/'app/build.gradle'
 h=hp.read_text(encoding='utf-8')
 
-# Do not animate the word when it changes; the word's beat effect is driven by pulse(),
-# exactly the same callback that illuminates the frame.
-h=h.replace("$('#cs').textContent=c.sub;stamp(w);WD.nw++;WD.cs=-1",
-            "$('#cs').textContent=c.sub;WD.nw++;WD.cs=-1",1)
+# Do not animate the word on text change; it should react only on the audio clock.
+h=h.replace("$('#cs').textContent=c.sub;stamp(w);WD.nw++",
+            "$('#cs').textContent=c.sub;WD.nw++",1)
 
-old="""function pulse(q){if(CNT&&q>0){const e=$('#lv').hidden?($('#sb')||(B&&B.cin?$('#cd'):null)):$('#cb');if(e){e.textContent=4-q;e.style.fontSize='96px';stamp(e)}}$$('.dots').forEach(c=>[...c.children].forEach((d,j)=>d.classList.toggle('on',j==q)));$$('#stg,#bt .stage').forEach(e=>{e.classList.add('hit');clearTimeout(e.__rimaBeatTimer);e.__rimaBeatTimer=setTimeout(()=>e.classList.remove('hit'),440)})}"""
-new="""function pulse(q){if(CNT&&q>0){const e=$('#lv').hidden?($('#sb')||(B&&B.cin?$('#cd'):null)):$('#cb');if(e){e.textContent=4-q;e.style.fontSize='96px';stamp(e)}}$$('.dots').forEach(c=>[...c.children].forEach((d,j)=>d.classList.toggle('on',j==q)));$$('#stg,#bt .stage').forEach(e=>{e.classList.add('hit');clearTimeout(e.__rimaBeatTimer);e.__rimaBeatTimer=setTimeout(()=>e.classList.remove('hit'),440)});const word=$('#lv').hidden?null:$('#cb');if(word){word.classList.remove('beat-word-hit');void word.offsetWidth;word.classList.add('beat-word-hit');clearTimeout(word.__rimaWordBeatTimer);word.__rimaWordBeatTimer=setTimeout(()=>word.classList.remove('beat-word-hit'),440)}}"""
-if old in h:
- h=h.replace(old,new,1)
-elif "const word=$('#lv').hidden?null:$('#cb');if(word)" not in h:
- raise SystemExit('V14_FAIL: função pulse() esperada não encontrada')
+# The source pulse retriggers the frame via class remove/re-add; V14 adds a matching
+# timed word highlight and explicit frame timeout using that same audio callback.
+pulse=r"""function pulse(q){if(CNT&&q>0){const e=$('#lv').hidden?($('#sb')||(B&&B.cin?$('#cd'):null)):$('#cb');if(e){e.textContent=4-q;e.style.fontSize='96px';stamp(e)}}$$('.dots').forEach(c=>[...c.children].forEach((d,j)=>d.classList.toggle('on',j==q)));$$('#stg,#bt .stage').forEach(e=>{e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit');clearTimeout(e.__rimaBeatTimer);e.__rimaBeatTimer=setTimeout(()=>e.classList.remove('hit'),440)});const word=$('#lv').hidden?null:$('#cb');if(word){word.classList.remove('beat-word-hit');void word.offsetWidth;word.classList.add('beat-word-hit');clearTimeout(word.__rimaWordBeatTimer);word.__rimaWordBeatTimer=setTimeout(()=>word.classList.remove('beat-word-hit'),440)}}"""
+pattern=r"function pulse\(q\)\{.*?\}\s*function start\(\)"
+h,n=re.subn(pattern,pulse+"\nfunction start()",h,count=1,flags=re.S)
+if n!=1:
+ raise SystemExit('V14_FAIL: função pulse(q) não encontrada para sincronizar palavra e moldura')
 
 css=r'''<style id="rimalab-visual-v14">
 #stg.stage.hit::after,#bt .stage.hit::after{animation:rimalab-gold-bloom-v14 .48s ease-out!important}
