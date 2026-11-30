@@ -142,6 +142,9 @@ on:
       - 'tools/teste_visual_v84.js'
       - 'tools/teste_visual_v85.js'
       - 'tools/teste_mcs_30.js'
+permissions:
+  actions: read
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -184,6 +187,33 @@ jobs:
           fi
           echo "::warning::Jamendo indisponível ou sem resultados qualificados após 4 tentativas. Prosseguindo com catálogo local e validações restantes."
           exit 0
+      - name: Baixar catálogo da última 3.6.4 validada para fallback offline
+        uses: actions/download-artifact@v4
+        with:
+          name: RimaLab-review
+          path: ${{ runner.temp }}/rimalab-review-3.6.4
+          run-id: 46199393763
+          github-token: ${{ github.token }}
+      - name: Recuperar catálogo validado se o Jamendo não entregar um seed novo
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST="$BUILD_DIR/app/src/main/assets/beats"
+          FALLBACK="$RUNNER_TEMP/rimalab-review-3.6.4"
+          mkdir -p "$DEST"
+          SEED="$DEST/catalog-seed.json"
+          valid_seed() {
+            node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=j.catalogs?.[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
+          }
+          if ! valid_seed 2>/dev/null; then
+            echo "Seed novo ausente/inválido; restaurando o catálogo verificado no build 3.6.4 de 28/11."
+            test -s "$FALLBACK/catalog-seed.json"
+            test -s "$FALLBACK/boom-bap-extra.json"
+            cp "$FALLBACK/catalog-seed.json" "$SEED"
+            cp "$FALLBACK/boom-bap-extra.json" "$DEST/boom-bap-extra.json"
+          fi
+          valid_seed
+          echo "CATALOG_FALLBACK_OK: 88 Boom bap, 77 Trap e 74 Drill validados."
       - name: Pré-carregar catálogo completo e corrigir definitivamente player e palco
         run: python3 tools/patch_catalog_v8.py "$BUILD_DIR"
       - name: Corrigir dicas, calibrador, sincronização e ícone duplicado
