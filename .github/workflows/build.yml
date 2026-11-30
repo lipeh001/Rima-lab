@@ -149,6 +149,10 @@ on:
       - 'tools/teste_visual_v88.js'
       - 'tools/patch_visual_v89.py'
       - 'tools/teste_visual_v89.js'
+      - 'tools/patch_visual_v90.py'
+      - 'tools/teste_visual_v90.js'
+      - 'tools/patch_visual_v91.py'
+      - 'tools/teste_visual_v91.js'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
   cancel-in-progress: true
@@ -514,6 +518,13 @@ jobs:
         run: |
           node tools/teste_visual_v90.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Consolidar runtime de paisagem em V91
+        run: python3 tools/patch_visual_v91.py "$BUILD_DIR"
+      - name: Validar geometria consolidada V91
+        shell: bash
+        run: |
+          node tools/teste_visual_v91.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
@@ -542,19 +553,14 @@ jobs:
           test -s "$HTML"
           grep -q 'rimalab-favorites-layout-runtime-v43' "$HTML"
           grep -q 'rimalab-landscape-stage-download-v47' "$HTML"
-          grep -q 'rimalab-horizontal-stage-word-and-orientation-restore-v87' "$HTML"
-          grep -q 'rimalab-landscape-hints-and-long-challenge-wrap-v88' "$HTML"
-          grep -q 'window.rimaV88RefreshStageLayout' "$HTML"
-          grep -q 'rimalab-landscape-stage-hit-targets-v89' "$HTML"
-          grep -q 'window.rimaV89RefreshStageHitTargets' "$HTML"
-          grep -q 'rimalab-landscape-stage-selector-columns-v90' "$HTML"
-          grep -q 'window.rimaV90RefreshStageSelectorColumns' "$HTML"
+          grep -q 'rimalab-unified-live-landscape-v91' "$HTML"
+          grep -q 'window.rimaV91RefreshLiveLandscape' "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
           grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
           grep -q 'api(k);syncFavoriteDownloads(k);setTimeout' "$HTML"
           test -s "$SEED"
           node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
-          echo "AUDIT_BUILD_READY: patches V87/V88/V89/V90, Favorites download busy runtime and seed 88/77/74 verified."
+          echo "AUDIT_BUILD_READY: unified live-landscape V91, Favorites download busy runtime and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: always()
@@ -594,6 +600,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v89.js" "$GITHUB_WORKSPACE/review/teste_visual_v89.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v90.py" "$GITHUB_WORKSPACE/review/patch_visual_v90.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v90.js" "$GITHUB_WORKSPACE/review/teste_visual_v90.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_visual_v91.py" "$GITHUB_WORKSPACE/review/patch_visual_v91.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_visual_v91.js" "$GITHUB_WORKSPACE/review/teste_visual_v91.js"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
           if [ -d "$BUILD_DIR/mc-persona-screenshots" ]; then cp -a "$BUILD_DIR/mc-persona-screenshots" "$GITHUB_WORKSPACE/review/mc-persona-screenshots"; fi
           if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
