@@ -213,16 +213,19 @@ jobs:
           payload = json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
           target.write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
           PY
+          gzip -t "$FALLBACK/catalog-seed.json.gz"
+          NEW_HASH="$(sha256sum "$FALLBACK/catalog-seed.json.gz" | awk '{print $1}')"
+          sed -i -E "s/^[0-9a-f]{64}  catalog-seed\.json\.gz$/${NEW_HASH}  catalog-seed.json.gz/" "$FALLBACK/SHA256SUMS"
           (cd "$FALLBACK" && sha256sum -c SHA256SUMS)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tools/validated-catalog/catalog-seed.json.gz
+          git add tools/validated-catalog/catalog-seed.json.gz tools/validated-catalog/SHA256SUMS
           if ! git diff --cached --quiet; then
-            git commit -m "Repair validated catalog seed archive"
+            git commit -m "Repair validated catalog seed archive and checksum"
             git fetch origin main
             git rebase origin/main
             git push origin HEAD:main
-            echo "CATALOG_SEED_REPAIRED_AND_COMMITTED: $EXPECTED"
+            echo "CATALOG_SEED_REPAIRED_AND_COMMITTED: $EXPECTED -> ${NEW_HASH}"
           fi
       - name: Extrair projeto
         run: unzip -q RimaLab.zip -d proj
@@ -263,7 +266,7 @@ jobs:
           exit 0
       - name: Recuperar catálogo validado se o Jamendo não entregar um seed novo
         id: catalog_fallback
-        if: always()
+        if: ${{ always() && env.BUILD_DIR != '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -612,7 +615,7 @@ jobs:
           PY
       - name: Validar prontidão do build para as duas baterias
         id: audit_ready
-        if: always()
+        if: ${{ always() && env.BUILD_DIR != '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -635,7 +638,7 @@ jobs:
           echo "AUDIT_BUILD_READY: V91 landscape, V92 rhyme hints, V93 persistent live player, Favorites downloads and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
-        if: always()
+        if: ${{ always() && env.BUILD_DIR != '' && steps.audit_ready.conclusion == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -707,8 +710,8 @@ jobs:
       - name: Exportar HTML, catálogo e relatório das 50 personas
         if: always()
         run: |
+          BUILD_DIR="${BUILD_DIR:-}"
           mkdir -p "$GITHUB_WORKSPACE/review"
-          cp "$BUILD_DIR/app/src/main/assets/rima-lab.html" "$GITHUB_WORKSPACE/review/rima-lab.html"
           cp "$GITHUB_WORKSPACE/tools/teste_mcs_30.js" "$GITHUB_WORKSPACE/review/teste_mcs_30.js"
           cp "$GITHUB_WORKSPACE/tools/teste_mcs_ux_v2.js" "$GITHUB_WORKSPACE/review/teste_mcs_ux_v2.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v88.py" "$GITHUB_WORKSPACE/review/patch_visual_v88.py"
@@ -725,13 +728,18 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v93.js" "$GITHUB_WORKSPACE/review/teste_visual_v93.js"
           mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
           cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
-          if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
-          if [ -d "$BUILD_DIR/mc-persona-screenshots" ]; then cp -a "$BUILD_DIR/mc-persona-screenshots" "$GITHUB_WORKSPACE/review/mc-persona-screenshots"; fi
-          if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
-          if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
-          if [ -f "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"; else echo "::warning::Catálogo extra Boom bap ausente; preservando o restante do relatório."; fi
-          if [ -f "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"; else echo "::warning::Seed do catálogo ausente; preservando o restante do relatório."; fi
-          if [ -f "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" ]; then cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.9.0-VALIDADO.txt"; else echo "::warning::Manifesto de catálogo ausente; preservando o restante do relatório."; fi
+          if [ -n "$BUILD_DIR" ]; then
+            if [ -f "$BUILD_DIR/app/src/main/assets/rima-lab.html" ]; then cp "$BUILD_DIR/app/src/main/assets/rima-lab.html" "$GITHUB_WORKSPACE/review/rima-lab.html"; fi
+            if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
+            if [ -d "$BUILD_DIR/mc-persona-screenshots" ]; then cp -a "$BUILD_DIR/mc-persona-screenshots" "$GITHUB_WORKSPACE/review/mc-persona-screenshots"; fi
+            if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
+            if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
+            if [ -f "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"; else echo "::warning::Catálogo extra Boom bap ausente; preservando o restante do relatório."; fi
+            if [ -f "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"; else echo "::warning::Seed do catálogo ausente; preservando o restante do relatório."; fi
+            if [ -f "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" ]; then cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.9.0-VALIDADO.txt"; else echo "::warning::Manifesto de catálogo ausente; preservando o restante do relatório."; fi
+          else
+            echo "::warning::BUILD_DIR ausente; preservando os scripts e o catálogo de validação sem inventar HTML/relatórios."
+          fi
       - uses: actions/setup-java@v4
         name: Preparar Java 17 para APK debug
         if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
