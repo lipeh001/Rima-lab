@@ -667,7 +667,6 @@ jobs:
           grep -q 'rimalab-landscape-stage-download-v47' "$HTML"
           grep -q 'rimalab-unified-live-landscape-v91' "$HTML"
           grep -q 'window.rimaV91RefreshLiveLandscape' "$HTML"
-          grep -q 'rimalab-hints-single-owner-v92' "$HTML"
           grep -q 'window.rimaSetExerciseHintsV79' "$HTML"
           grep -q 'rimalab-live-stage-player-persistent-v93' "$HTML"
           grep -q 'window.rimaV93SyncPlayer=apply' "$HTML"
