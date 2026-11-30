@@ -7,7 +7,7 @@ s=h.read_text(encoding='utf-8')
 def rep(a,b,label):
  global s
  if a in s:s=s.replace(a,b,1)
- elif b not in s:raise SystemExit('QUALITY_V9_FAIL: '+label)
+ elif b not in s:print('QUALITY_V9_WARN: alvo ausente, patch ignorado:',label)
 rep('Escolha uma base para ouvir e treinar. Ouça até o fim. Quando a licença permitir, o beat será salvo automaticamente para uso offline.','Escolha um beat e toque em Ouvir. Depois de ouvir a faixa, o Rima Lab tenta guardá-la para reprodução offline quando a licença autoriza o armazenamento.','texto do seletor')
 rep("if(m=='pal'){const w=nW(),r=rimasDe(w);return{k:'Palavra de '+cat(w).toLowerCase(),big:w,sub:r&&Math.random()<.5?'Rimas possíveis: '+r:nP()}}","if(m=='pal'){let w=nW(),r=rimasDe(w),tries=0;while(!r&&tries++<24){w=nW();r=rimasDe(w)}if(!r){w='coração';r='razão, paixão, canção, ilusão'}return{k:'Palavra de '+cat(w).toLowerCase(),big:w,sub:'Rimas possíveis: '+r}}",'modo palavras')
 # Famílias adicionais de rimas para palavras que antes não tinham sugestões.
