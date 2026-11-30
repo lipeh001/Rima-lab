@@ -225,11 +225,15 @@ async function selectTrack(page, rootSelector, index, actions, label) {
   const title = cleanText(await button.locator('b').innerText());
   await button.scrollIntoViewIfNeeded();
   await button.click({ timeout: 8000 });
-  await page.waitForFunction((expected) => {
-    const titleNode = document.querySelector('#pwn');
-    return !!titleNode && String(titleNode.textContent || '').replace(/\s+/g, ' ').trim().indexOf(expected) >= 0;
-  }, title, { timeout: 10000 });
-  actions.push({ action: label, result: 'selected', beat: title });
+  await page.waitForFunction(({ root, index, expected }) => {
+    const rows = Array.from(document.querySelectorAll(root + ' .bsl .bi'));
+    const selectedRow = rows[index];
+    const button = selectedRow && selectedRow.querySelector('.mc');
+    if (!button || !button.classList.contains('on')) return false;
+    const actualTitle = String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\s+/g, ' ').trim();
+    return actualTitle === expected;
+  }, { root: rootSelector, index: index, expected: title }, { timeout: 10000 });
+  actions.push({ action: label, result: 'selected-row-active', beat: title });
   return { row: row, title: title };
 }
 async function addFavorite(page, row, actions, label) {
