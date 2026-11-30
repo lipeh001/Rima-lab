@@ -13,4 +13,5 @@ ok(h.includes('setTimeout(()=>rej(new Error(\'tempo de recuperação excedido\')
 ok(h.includes("w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');"),'wWord no longer sets transient oversized font');
 ok(h.includes("if(e.classList.contains('rima-v95-word-content')){e.style.removeProperty('font-size');return;}"),'legacy fit observer does not resize actual words');
 ok(h.includes('touch-action:pan-y!important;pointer-events:auto!important'),'landscape list retains vertical touch scroll');
+ok(h.includes('const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br'),'detected downbeat is never rounded backwards by a full early beat');
 console.log('V95_TEST_OK: player, bounded queue recovery, stable word typography and landscape scrolling.');
