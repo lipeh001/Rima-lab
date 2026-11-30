@@ -20,7 +20,7 @@ def replace_once(old: str, new: str, label: str) -> None:
 # Rhyme families now use the stressed phonetic ending, not just written suffixes.
 old_rhyme = """const RIMA_RICH_HINTS_V9={'TAÇA':['graça','raça','caça','massa'],'CONSOLE':['controle','descontrole','enrole','engole'],'POSTE':['goste','encoste','desgoste','aposte'],'MAREMOTO':['terremoto','remoto','moto','foto'],'BATIMENTO':['pensamento','lamento','talento','momento'],'LIMPAR':['poupar','disparar','preparar','escapar']};
 const rimasDe=w=>{const exact=RIMA_RICH_HINTS_V9[String(w||'').toUpperCase()];if(exact)return shuf(exact).join(', ');const n=norm(w),f=RG.filter(x=>n.endsWith(norm(x[0]).slice(1))).sort((a,b)=>b[0].length-a[0].length)[0];if(!f)return'';return shuf(f[1].filter(x=>norm(x)!=n)).slice(0,4).join(', ')};"""
-new_rhyme = r'''const RIMA_RICH_HINTS_V9={'TAÇA':['graça','raça','caça','massa'],'CONSOLE':['controle','descontrole','enrole','engole'],'POSTE':['goste','encoste','desgoste','aposte'],'MAREMOTO':['terremoto','remoto','moto','foto'],'BATIMENTO':['pensamento','lamento','talento','momento'],'LIMPAR':['poupar','disparar','preparar','escapar'],'DENÚNCIA':['renúncia','pronúncia','anúncia'],'MÉRITO':['pretérito','emérito','demérito']};
+new_rhyme = r'''const RIMA_RICH_HINTS_V9={'TAÇA':['graça','raça','caça','massa'],'CONSOLE':['controle','descontrole','enrole','engole'],'POSTE':['goste','encoste','desgoste','aposte'],'MAREMOTO':['terremoto','remoto','moto','foto'],'BATIMENTO':['pensamento','lamento','talento','momento'],'LIMPAR':['poupar','disparar','preparar','escapar'],'DENÚNCIA':['renúncia','pronúncia','anúncia'],'DENUNCIA':['renúncia','pronúncia','anúncia'],'MÉRITO':['pretérito','emérito','demérito'],'MERITO':['pretérito','emérito','demérito']};
 const rimaKeyV12=value=>{
  const words=String(value||'').toLowerCase().normalize('NFC').match(/[a-záàâãéêíóôõúç]+/g);
  if(!words||!words.length)return'';
@@ -52,10 +52,16 @@ const rimasDe=w=>{
 };'''
 replace_once(old_rhyme, new_rhyme, 'correspondência fonética das rimas')
 
-# The secondary hint overlay had a second, conflicting non-rhyming POSTE list.
-replace_once("'POSTE':['teste','veste','agreste','nordeste'],",
-             "'POSTE':['goste','encoste','desgoste','aposte'],\n  'DENUNCIA':['renúncia','pronúncia','anúncia'],\n  'MERITO':['pretérito','emérito','demérito'],",
-             'dicas rápidas de rima')
+# Older builds had a second POSTE hint table. The current V9 build already
+# centralizes curated families in RIMA_RICH_HINTS_V9, so apply this legacy repair
+# only when that secondary table is actually present.
+legacy_poste = "'POSTE':['teste','veste','agreste','nordeste'],"
+if legacy_poste in html:
+    replace_once(legacy_poste,
+                 "'POSTE':['goste','encoste','desgoste','aposte'],\\n  'DENUNCIA':['renúncia','pronúncia','anúncia'],\\n  'MERITO':['pretérito','emérito','demérito'],",
+                 'dicas rápidas de rima')
+elif "'POSTE':['goste','encoste','desgoste','aposte']" not in html:
+    raise SystemExit('V12_FAIL: lista rápida de rimas POSTE não encontrada')
 
 # Stop the word entrance animation and give the beat halo enough time to appear.
 replace_once("$('#cs').textContent=c.sub;stamp(w);WD.nw++",
