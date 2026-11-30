@@ -498,7 +498,7 @@ async function runPersona(browser, bot, globalCounters) {
     const favoriteTitles = await page.locator('#bp .rima-v43-fav-row [data-v43-play] b').allInnerTexts();
     assertOk(favoriteTitles.length === 2, 'Playlist de favoritos: títulos não correspondem à quantidade salva.');
     await page.locator('#bp .rima-v43-fav-row [data-v43-play]').first().click({ timeout: 7000 });
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos', null, { timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
     actions.push({ action: 'playlist:favorites-start', result: 'queue-context-confirmed-player-gated-in-setup', playerVisibleInSetup: await page.locator('#pbar').isVisible() });
 
     // 6) Remove and re-add a favorite in setup.
@@ -527,7 +527,7 @@ async function runPersona(browser, bot, globalCounters) {
     await categoryAgain.click({ timeout: 7000 });
     await waitFor(page, () => document.querySelectorAll('#bp .bsl .bi .mc').length >= 3, null, 'category-restored', 8000);
     await selectTrack(page, '#bp', Math.min(2, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria', null, { timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
     actions.push({ action: 'playlist:category-queue-start', result: 'queue-context-confirmed-player-gated-in-setup' });
 
     // 8) Enter the live stage, validate BPM policy, rhyme hints and viewport stability.
@@ -658,10 +658,10 @@ async function runPersona(browser, bot, globalCounters) {
     const player = page.locator('#pbar');
     await waitVisible(page, '#pbar #pwb', 'player play/pause after live-stage offline playback');
     assertOk(await player.locator('#pwsh').isVisible() && await player.locator('#pwrp').isVisible(), 'Player: shuffle/repeat não estão visíveis no palco ao vivo.');
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos', null, { timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
     const favoritePlayerTitle = await page.locator('#pwn').innerText();
-    await page.locator('#pwsh').click({ timeout: 7000 });
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
+    await player.locator('#pwsh').click({ timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.classList.contains('on'), null, { timeout: 4000 });
     const favNext = page.locator('#pbar .pw-controls button[aria-label="Próximo beat"]');
     await favNext.click({ timeout: 7000 });
     await page.waitForFunction(previous => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) !== norm(previous); }, favoritePlayerTitle, { timeout: 7000 });
@@ -698,12 +698,12 @@ async function runPersona(browser, bot, globalCounters) {
     await waitFor(page, () => document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, null, 'stage-category-loaded', 8000);
     const stageRowCount = await page.locator('#bq .bsl .bi').count();
     await selectTrack(page, '#bq', Math.min(2, stageRowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria', null, { timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
     const categoryTitle = await page.locator('#pwn').innerText();
-    const categoryShuffle = page.locator('#pwsh');
+    const categoryShuffle = player.locator('#pwsh');
     if (await categoryShuffle.evaluate(el => el.classList.contains('on'))) await categoryShuffle.click({ timeout: 7000 });
     await categoryShuffle.click({ timeout: 7000 });
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
+    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.classList.contains('on'), null, { timeout: 4000 });
     await favNext.click({ timeout: 7000 });
     await page.waitForFunction(previous => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) !== norm(previous); }, categoryTitle, { timeout: 7000 });
     const categoryNextTitle = await page.locator('#pwn').innerText();
