@@ -84,7 +84,8 @@ const shim=String.raw`<script>(()=> {
    await chip.waitFor({state:'visible',timeout:10000});
    await chip.click({timeout:10000});
    await page.waitForFunction(()=>document.querySelectorAll('#bp .bsl .bi .mc').length>0,null,{timeout:10000});
-   const beatCount=await page.locator('#bp .bsl .bi .mc').count();\n   const firstBeat=page.locator('#bp .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,beatCount)));
+   const beatCount=await page.locator('#bp .bsl .bi .mc').count();
+   const firstBeat=page.locator('#bp .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,beatCount)));
    await firstBeat.click({timeout:10000});
    await page.waitForFunction(()=>!!document.querySelector('#bp .bsl .bi .mc.on'),null,{timeout:5000});
    if(rnd()<0.55){
@@ -104,7 +105,8 @@ const shim=String.raw`<script>(()=> {
     await liveChip.waitFor({state:'visible',timeout:8000});
     await liveChip.click({timeout:10000});
     await page.waitForFunction(()=>document.querySelectorAll('#bq .bsl .bi .mc').length>0,null,{timeout:10000});
-    const liveCount=await page.locator('#bq .bsl .bi .mc').count();\n    const liveBeat=page.locator('#bq .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,liveCount)));
+    const liveCount=await page.locator('#bq .bsl .bi .mc').count();
+    const liveBeat=page.locator('#bq .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,liveCount)));
     await liveBeat.click({timeout:10000});
     await page.waitForFunction(()=>!!document.querySelector('#bq .bsl .bi .mc.on'),null,{timeout:5000});
    }
