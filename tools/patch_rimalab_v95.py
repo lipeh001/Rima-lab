@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1]).resolve()
+html_path = root / "app/src/main/assets/rima-lab.html"
+if not html_path.is_file():
+    raise SystemExit("V95_FAIL: HTML do app ausente")
+h = html_path.read_text(encoding="utf-8")
+marker = "rimalab-v95-player-queue-recovery-stable-word"
+if marker in h:
+    raise SystemExit("V95_FAIL: patch já aplicado")
+
+def once(old, new, label):
+    global h
+    n = h.count(old)
+    if n != 1:
+        raise SystemExit(f"V95_FAIL: {label}: esperado 1 trecho, encontrado {n}")
+    h = h.replace(old, new, 1)
+
+# V51 can reapply display:none!important inline after V93/V94 remove it.
+# Match the specificity of the legacy body.pl:not(.sy):not(.rima-player-visible) #pbar rule.
+player_css = r'''<style id="rimalab-v95-player-queue-recovery-stable-word">
+body.pl:not(.sy).rima-v93-live-stage-player #pbar,
+body.pl:not(.sy).rima-v51-player-eligible #pbar{
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ pointer-events:auto!important;z-index:12000!important
+}
+body.pl:not(.sy).rima-v93-live-stage-player #pbar *{pointer-events:auto!important}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content>.rima-challenge-copy{
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ max-height:3.25em!important;overflow:hidden!important;white-space:normal!important;
+ overflow-wrap:anywhere!important;word-break:break-word!important;text-wrap:balance!important;
+ font-size:clamp(22px,6.5vh,52px)!important;line-height:1.08!important;
+ letter-spacing:-.025em!important;text-align:center!important
+}
+@media(orientation:landscape) and (min-width:560px){
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>.card:not(.stage) #bq .bsl:not([hidden]),
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>.card:not(.stage) #bq .rima-v43-favlist:not([hidden]){
+  min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;pointer-events:auto!important
+ }
+}
+</style>'''
+once("function zWordFitV95_PLACEHOLDER(){", "function zWordFitV95_PLACEHOLDER(){", "sentinela") if "function zWordFitV95_PLACEHOLDER(){" in h else None
+
+# Remove transient inline font-size writes from wWord. The old countdown may remain large;
+# the first actual word now uses one stable responsive CSS rule from its first painted frame.
+once("w.style.fontSize=L>78?'21px':L>60?'23px':L>44?'27px':L>32?'32px':L>24?'38px':'44px';",
+     "w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');",
+     "challenge word font-size")
+once("w.style.fontSize=L>40?'26px':L>18?'34px':'56px';",
+     "w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');",
+     "normal word font-size")
+# V31's MutationObserver used to write a large cap then shrink it one frame later.
+once("if(!e||!stage||!stage.clientWidth)return;\n  const text=(e.textContent||'').trim();",
+     "if(!e||!stage||!stage.clientWidth)return;\n  if(e.classList.contains('rima-v95-word-content')){e.style.removeProperty('font-size');return;}\n  const text=(e.textContent||'').trim();",
+     "word-fit observer transient resize")
+
+# Keep the player's visibility deterministic; no audio-playing transition is required
+# to keep the controls mounted once the live stage has a selected library track.
+old_final = "const finalFail=()=>{if(my!=zTok)return;ZS.loadingAudio=0;if(fall)fall();zMsg('Esse beat não abriu. Escolha outra faixa.');try{zBarUI()}catch(e){}};"
+new_final = "const finalFail=()=>{if(my!=zTok)return;ZS.loadingAudio=0;try{if(window.rimaV41AdvanceFailedTrack&&window.rimaV41AdvanceFailedTrack(key)){zMsg('Beat indisponível. Procurando a próxima faixa…');return}}catch(e){}if(fall)fall();zMsg('Esse beat não abriu. Escolha outra faixa.');try{zBarUI()}catch(e){}};"
+once(old_final, new_final, "auto-skip on failed audio")
+
+# Bound failed network and saved-file recovery waits so one broken source cannot stall the queue.
+once("const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));",
+     "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),12000));",
+     "audio load timeout")
+once("const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),35000));",
+     "const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),8000));",
+     "saved recovery timeout")
+
+# Expose a bounded queue-aware skip. Favorites queues contain favorites only; category
+# queues contain the selected category only. Each failed key is tried at most once per queue.
+anchor = " let queue=null,qIndex=0,queueKind='',internalPlay=false,frozenTime=null;"
+once(anchor, anchor + "\n const failedQueueKeys=new Set();", "queue failure state")
+once("  queue=all.filter(t=>saved.includes(t.key));queueKind='favorites';",
+     "  failedQueueKeys.clear();queue=all.filter(t=>saved.includes(t.key));queueKind='favorites';",
+     "reset favorites queue failures")
+once("  const all=tracks().filter(t=>t.cat===cat);if(!all.length)return;\n  queue=all;queueKind='category';",
+     "  const all=tracks().filter(t=>t.cat===cat);if(!all.length)return;\n  failedQueueKeys.clear();queue=all;queueKind='category';",
+     "reset category queue failures")
+anchor2 = " window.rimaV29PlayFav=startFavorites;"
+insert = """ function advanceFailedTrack(key){
+  if(!queue||!queue.length)return false;
+  failedQueueKeys.add(String(key||''));
+  for(let step=1;step<=queue.length;step++){
+   const index=(qIndex+step)%queue.length,item=queue[index];
+   if(!item||failedQueueKeys.has(item.key))continue;
+   qIndex=index;playAt(index);return true;
+  }
+  return false;
+ }
+ window.rimaV41AdvanceFailedTrack=advanceFailedTrack;
+"""
+once(anchor2, insert + anchor2, "queue failure skip export")
+
+# Strong specificity for hidden list scroll area in landscape; preserve touch scrolling.
+h = h.replace("</body>", "\n" + player_css + "\n</body>", 1) if "</body>" in h else h + "\n" + player_css
+html_path.write_text(h, encoding="utf-8")
+print("V95_OK: player live persistente; fila de favoritos/categoria avança ao falhar; timeouts limitados; palavra sem salto de escala; lista horizontal rolável.")
