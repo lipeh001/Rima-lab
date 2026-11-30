@@ -91,6 +91,10 @@ on:
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
       - 'tools/teste_catalog_v8.js'
+concurrency:
+  group: rimalab-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-24.04
