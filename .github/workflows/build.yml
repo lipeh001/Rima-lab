@@ -168,7 +168,7 @@ concurrency:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -197,13 +197,7 @@ jobs:
           }
           Path("audit/latest-run.json").write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
           PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add audit/latest-run.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: record Rima Lab audit run metadata"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+          echo "AUDIT_RUN_METADATA_WRITTEN: audit/latest-run.json"
       - name: Reparar arquivo compactado do catálogo validado
         shell: bash
         env:
@@ -765,6 +759,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/review"
           cp "$GITHUB_WORKSPACE/tools/teste_mcs_30.js" "$GITHUB_WORKSPACE/review/teste_mcs_30.js"
           cp "$GITHUB_WORKSPACE/tools/teste_mcs_ux_v2.js" "$GITHUB_WORKSPACE/review/teste_mcs_ux_v2.js"
+          cp "$GITHUB_WORKSPACE/audit/latest-run.json" "$GITHUB_WORKSPACE/review/latest-run.json"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v88.py" "$GITHUB_WORKSPACE/review/patch_visual_v88.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v88.js" "$GITHUB_WORKSPACE/review/teste_visual_v88.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v89.py" "$GITHUB_WORKSPACE/review/patch_visual_v89.py"
