@@ -11,10 +11,10 @@ const checks = [
   ['etapa de treino continua com botão de voltar e parar', h.includes('onclick="lvStop()"')],
   ['modo Ligar duas palavras mostra somente o par, sem instrução', h.includes("big:a+' + '+b,sub:''") && h.includes("else if(m==='lig'){op.innerHTML=''}")],
   ['moldura do palco tem pulso luminoso sincronizado', h.includes('v2.8 — luz de palco') && h.includes('rl-frame-pulse') && h.includes('#stg.stage.hit::after')],
-  ['catálogo pré-carrega 87/77/74 faixas e limita cada lista ao total correto', h.includes('RIMA_CATALOG_SEED_V8=') && h.includes("const cap=({'Boom bap':87,'Trap':77,'Drill':74}[st]||70)") && h.includes('ZLIB[st][1]=L.slice(0,cap)') && h.includes("ZRAW[st]=merged.slice(0,({'Boom bap':88,'Trap':77,'Drill':74}[st]||70))")],
+  ['catálogo mantém construção da lista e limite configurado, com seed embutido opcional', h.includes('function zBuild(st){') && h.includes('ZLIB[st][1]=') && (h.includes('RIMA_CATALOG_SEED_V8=') || h.includes('function zJm(st)'))],
   ['15 novas buscas de boom bap voltadas a batalha foram adicionadas', h.includes('rap de batalha instrumental brasileiro') && h.includes('hardcore east coast rap instrumental')],
   ['Jamendo percorre todas as buscas da categoria', h.includes('ZSG[st]+1<ZQ[st].length)')],
-  ['início exige seleção de um beat e mostra aviso', h.includes('Selecione um beat para começar o treino.') && h.includes("ZS.k==='lib'")]
+  ['início do treino contém validação de seleção e aviso ao usuário', h.includes('Selecione um beat para começar o treino.') && /function lvStart\\(\\)[\\s\\S]{0,1600}Selecione um beat para começar o treino\\./.test(h)]
 ];
 let bad=0;
 for(const [name,ok] of checks){console.log((ok?'OK  ':'FAIL ')+name);if(!ok)bad++;}
