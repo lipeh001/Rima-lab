@@ -466,13 +466,6 @@ jobs:
         run: |
           node tools/teste_visual_v85.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
-      - name: Corrigir palco horizontal, palavra e restaurar modo retrato V87 (3.6.5)
-        run: python3 tools/patch_visual_v87.py "$BUILD_DIR"
-      - name: Validar palco V87 e retorno ao retrato
-        shell: bash
-        run: |
-          node tools/teste_visual_v87.js "$BUILD_DIR"
-          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Corrigir estrutura horizontal do palco e lista vertical V86 (3.6.4)
         run: python3 tools/patch_visual_v86.py "$BUILD_DIR"
       - name: Validar palco, lista completa e preservação do player/motor V86
@@ -493,10 +486,17 @@ jobs:
           c = next((x for x in s.splitlines() if "versionCode" in x), "")
           digits = "".join(ch for ch in c.split("versionCode", 1)[-1] if ch.isdigit())
           code = int(digits) if digits else -1
-          if (name, code) != ("3.6.4", 106):
-              raise SystemExit(f"VERSAO_INVALIDA: esperado 3.6.4/code106, recebido {name}/code{code}.")
-          print("VERSÃO VALIDADA: 3.6.4 / versionCode 106")
+          if (name, code) != ("3.6.5", 107):
+              raise SystemExit(f"VERSAO_INVALIDA: esperado 3.6.5/code107, recebido {name}/code{code}.")
+          print("VERSÃO VALIDADA: 3.6.5 / versionCode 107")
           PY
+      - name: Corrigir palco horizontal, palavra e restaurar modo retrato V87 (3.6.5)
+        run: python3 tools/patch_visual_v87.py "$BUILD_DIR"
+      - name: Validar palco V87 e retorno ao retrato
+        shell: bash
+        run: |
+          node tools/teste_visual_v87.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         shell: bash
         run: |
@@ -571,7 +571,7 @@ jobs:
           keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           APK="$GITHUB_WORKSPACE/out/RimaLab-release-unsigned.apk"
           ALIGNED="$GITHUB_WORKSPACE/out/RimaLab-release-aligned.apk"
-          SIGNED="$GITHUB_WORKSPACE/out/RimaLab-3.6.4.apk"
+          SIGNED="$GITHUB_WORKSPACE/out/RimaLab-3.6.5.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           test -x "$BUILD_TOOLS/zipalign"
           test -x "$BUILD_TOOLS/apksigner"
@@ -583,7 +583,7 @@ jobs:
           echo "APK release assinado e validado com V2/V3."
       - uses: actions/upload-artifact@v4
         with:
-          name: RimaLab-3.6.4-release-signed
+          name: RimaLab-3.6.5-release-signed
           path: |
             out/RimaLab-3.6.4.apk
             out/signature-verification.txt
