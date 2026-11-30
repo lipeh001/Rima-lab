@@ -749,11 +749,20 @@ async function runPersona(browser, bot, globalCounters) {
     assertOk(localReadsAfter - localReadsBefore === 1, 'Offline: era esperada exatamente uma leitura local por reprodução.');
     actions.push({ action: 'offline:play-saved-track-without-network', result: 'local-file-read', localReads: localReadsAfter - localReadsBefore });
 
-    // V51 exposes the persistent player after live-stage audio, not in setup.
+    // V93 keeps the selected beat's player visible through offline loading and while paused.
     const player = page.locator('#pbar');
-    await waitVisible(page, '#pbar #pwb', 'player play/pause after live-stage offline playback');
-    assertOk(await player.locator('#pwsh').isVisible() && await player.locator('#pwrp').isVisible(), 'Player: shuffle/repeat não estão visíveis no palco ao vivo.');
     await settleLayout(page);
+    await waitVisible(page, '#pbar #pwb', 'player play/pause after live-stage offline playback');
+    assertOk(await player.locator('#pwsh').isVisible() && await player.locator('#pwrp').isVisible(), 'APP_DEFECT: Player shuffle/repeat não estão visíveis no palco ao vivo.');
+    await page.waitForFunction(() => {
+      const bar = document.querySelector('#pbar');
+      return document.body.classList.contains('rima-v93-live-stage-player') &&
+        !!bar && getComputedStyle(bar).display !== 'none' &&
+        getComputedStyle(bar).visibility !== 'hidden' &&
+        bar.getBoundingClientRect().width > 0;
+    }, null, { timeout: 7000 });
+    await page.waitForTimeout(500);
+    assertOk(await player.isVisible(), 'APP_DEFECT: Player não permaneceu visível após a reprodução offline do beat salvo.');
     const offlinePlayerVisual = await inspectVisual(page, 'player-visible-after-offline-playback');
     visual.push(offlinePlayerVisual);
     actions.push({ action: 'player:visible-after-offline-playback', result: 'visible', geometry: offlinePlayerVisual.player });
@@ -832,6 +841,12 @@ async function runPersona(browser, bot, globalCounters) {
       const setup = document.querySelector('#train-step-2');
       return !!setup && !setup.hidden && setup.getBoundingClientRect().width > 0 && getComputedStyle(setup).display !== 'none';
     }, null, 'step2-restored-after-stage', 9000);
+    await page.waitForFunction(() => {
+      const bar = document.querySelector('#pbar');
+      return !document.body.classList.contains('rima-v93-live-stage-player') &&
+        (!bar || getComputedStyle(bar).display === 'none' || bar.getBoundingClientRect().width === 0);
+    }, null, { timeout: 4000 });
+    actions.push({ action: 'player:hidden-outside-live-stage', result: 'hidden' });
     assertOk(await page.locator('#bp .bsl .bi').count() >= 3, 'Navegação: lista de beats desapareceu ao retornar do palco.');
     await click(page, '#bp .rima-v43-toggle', actions, 'favorites:verify-stage-removal-in-setup');
     await waitFor(page, () => !!document.querySelector('#bp .rima-v43-favlist') && getComputedStyle(document.querySelector('#bp .rima-v43-favlist')).display !== 'none', null, 'setup-favorites-after-stage-removal', 6000);

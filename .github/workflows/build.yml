@@ -155,6 +155,8 @@ on:
       - 'tools/teste_visual_v91.js'
       - 'tools/patch_visual_v92.py'
       - 'tools/teste_visual_v92.js'
+      - 'tools/patch_visual_v93.py'
+      - 'tools/teste_visual_v93.js'
       - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
@@ -162,13 +164,66 @@ concurrency:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      - name: Reparar arquivo compactado do catálogo validado
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          FALLBACK="$GITHUB_WORKSPACE/tools/validated-catalog"
+          EXPECTED="$(awk '$2=="catalog-seed.json.gz"{print $1}' "$FALLBACK/SHA256SUMS")"
+          ACTUAL="$(sha256sum "$FALLBACK/catalog-seed.json.gz" | awk '{print $1}')"
+          if [[ "$ACTUAL" == "$EXPECTED" ]]; then
+            echo "CATALOG_SEED_ARCHIVE_OK: $ACTUAL"
+            exit 0
+          fi
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::CATALOG_SEED_REPAIR_BLOCKED: reparo automático permitido somente na branch main."
+            exit 1
+          fi
+          echo "::warning::Arquivo catalog-seed.json.gz corrompido; recuperando a cópia validada preservada nos artefatos #655/#654/#653."
+          RECOVERED=0
+          for ARTIFACT_ID in 15403275489 15398223226 15397256161; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/rimalab-review.zip"; then
+              if unzip -p "$RUNNER_TEMP/rimalab-review.zip" catalog-seed.json > "$RUNNER_TEMP/rimalab-catalog-seed.json" && test -s "$RUNNER_TEMP/rimalab-catalog-seed.json"; then
+                RECOVERED=1
+                echo "CATALOG_SEED_RECOVERED_FROM_ARTIFACT: $ARTIFACT_ID"
+                break
+              fi
+            fi
+          done
+          if [[ "$RECOVERED" -ne 1 ]]; then
+            echo "::error::CATALOG_SEED_REPAIR_BLOCKED: nenhum dos artefatos validados #655/#654/#653 contém catalog-seed.json recuperável."
+            exit 1
+          fi
+          node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$RUNNER_TEMP/rimalab-catalog-seed.json"
+          python3 - "$RUNNER_TEMP/rimalab-catalog-seed.json" "$FALLBACK/catalog-seed.json.gz" <<'PY'
+          import gzip, json, sys
+          from pathlib import Path
+          source = Path(sys.argv[1])
+          target = Path(sys.argv[2])
+          data = json.loads(source.read_text(encoding="utf-8"))
+          payload = json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+          target.write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
+          PY
+          (cd "$FALLBACK" && sha256sum -c SHA256SUMS)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/validated-catalog/catalog-seed.json.gz
+          if ! git diff --cached --quiet; then
+            git commit -m "Repair validated catalog seed archive"
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
+            echo "CATALOG_SEED_REPAIRED_AND_COMMITTED: $EXPECTED"
+          fi
       - name: Extrair projeto
         run: unzip -q RimaLab.zip -d proj
       - name: Localizar raiz Gradle
@@ -531,6 +586,13 @@ jobs:
         run: |
           node tools/teste_visual_v92.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Manter player persistente no palco ao vivo V93
+        run: python3 tools/patch_visual_v93.py "$BUILD_DIR"
+      - name: Validar player persistente no palco V93
+        shell: bash
+        run: |
+          node tools/teste_visual_v93.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
@@ -563,12 +625,14 @@ jobs:
           grep -q 'window.rimaV91RefreshLiveLandscape' "$HTML"
           grep -q 'rimalab-hints-single-owner-v92' "$HTML"
           grep -q 'window.rimaSetExerciseHintsV79' "$HTML"
+          grep -q 'rimalab-live-stage-player-persistent-v93' "$HTML"
+          grep -q 'window.rimaV93SyncPlayer=apply' "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
           grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
           grep -q 'api(k);syncFavoriteDownloads(k);setTimeout' "$HTML"
           test -s "$SEED"
           node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
-          echo "AUDIT_BUILD_READY: V91 landscape, V92 single-owner rhyme hints, Favorites download runtime and seed 88/77/74 verified."
+          echo "AUDIT_BUILD_READY: V91 landscape, V92 rhyme hints, V93 persistent live player, Favorites downloads and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: always()
@@ -657,6 +721,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v91.js" "$GITHUB_WORKSPACE/review/teste_visual_v91.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v92.py" "$GITHUB_WORKSPACE/review/patch_visual_v92.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v92.js" "$GITHUB_WORKSPACE/review/teste_visual_v92.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_visual_v93.py" "$GITHUB_WORKSPACE/review/patch_visual_v93.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_visual_v93.js" "$GITHUB_WORKSPACE/review/teste_visual_v93.js"
           mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
           cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
