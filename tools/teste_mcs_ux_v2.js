@@ -466,33 +466,14 @@ async function runPersona(browser, bot, globalCounters) {
     metrics.downloadLatenciesMs.push(favoriteDownloadLatency);
     actions.push({ action: 'download:favorites-row', result: 'saved', latencyMs: favoriteDownloadLatency, busyFeedback: favoriteDownloadBusy, busyStatusText: true, duplicateTapBlocked: true });
 
-    // 5) Favorites playlist: start from a favorite, shuffle, next/previous and repeat.
+    // 5) Favorites queue context in setup; V51 keeps player controls hidden until live stage.
     const favoriteTitles = await page.locator('#bp .rima-v43-fav-row [data-v43-play] b').allInnerTexts();
     assertOk(favoriteTitles.length === 2, 'Playlist de favoritos: títulos não correspondem à quantidade salva.');
-    const firstFavoritePlay = page.locator('#bp .rima-v43-fav-row [data-v43-play]').first();
-    await firstFavoritePlay.click({ timeout: 7000 });
-    await page.waitForFunction(() => {
-      const b = document.querySelector('#pwsh');
-      return !!b && b.getAttribute('aria-label') === 'Aleatório nos favoritos';
-    }, null, { timeout: 7000 });
-    actions.push({ action: 'playlist:favorites-start', result: 'queue-context-confirmed' });
-    const favoritePlayerTitle = await page.locator('#pwn').innerText();
-    const shuffleButton = page.locator('#pwsh');
-    await shuffleButton.click({ timeout: 7000 });
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
-    const favNext = page.locator('#pbar .pw-controls button[aria-label="Próximo beat"]');
-    await favNext.click({ timeout: 7000 });
-    await page.waitForFunction((previous) => {
-      const title = document.querySelector('#pwn');
-      return !!title && String(title.textContent || '').replace(/\s+/g, ' ').trim() !== String(previous || '').replace(/\s+/g, ' ').trim();
-    }, favoritePlayerTitle, { timeout: 7000 });
-    const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
-    assertOk(favoriteTitles.some(t => cleanText(t) === cleanText(shuffledFavoriteTitle)), 'Aleatório nos Favoritos saiu da playlist salva.');
-    assertOk(cleanText(shuffledFavoriteTitle) !== cleanText(favoritePlayerTitle), 'Aleatório nos Favoritos não avançou para outra faixa da fila.');
-    await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
-    await page.waitForFunction((expected) => String(document.querySelector('#pwn')?.textContent || '').replace(/\s+/g, ' ').trim() === String(expected || '').replace(/\s+/g, ' ').trim(), favoritePlayerTitle, { timeout: 7000 });
-    actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
+    await page.locator('#bp .rima-v43-fav-row [data-v43-play]').first().click({ timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos', null, { timeout: 7000 });
+    actions.push({ action: 'playlist:favorites-start', result: 'queue-context-confirmed-player-gated-in-setup', playerVisibleInSetup: await page.locator('#pbar').isVisible() });
 
+    // 6) Remove and re-add a favorite in setup.
     const secondHeart = page.locator('#bp .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-heart]');
     await secondHeart.waitFor({ state: 'visible', timeout: 6000 });
     await secondHeart.click({ timeout: 6000 });
@@ -506,52 +487,13 @@ async function runPersona(browser, bot, globalCounters) {
     await checkFavoriteStore(page, favoriteKey2, true, 'favorites:re-add-second');
     actions.push({ action: 'favorites:re-add-to-queue', result: 'restored', key: favoriteKey2 });
 
-    const repeatButton = page.locator('#pwrp');
-    const repeatExpected = ['Repetindo este beat', 'Repetindo a lista', 'Seguir a fila'];
-    for (let i = 0; i < repeatExpected.length; i++) {
-      await repeatButton.click({ timeout: 7000 });
-      await page.waitForFunction((expected) => document.querySelector('#pwrp')?.getAttribute('aria-label') === expected, repeatExpected[i], { timeout: 5000 });
-    }
-    actions.push({ action: 'playlist:repeat-one-all-off', result: 'passed', states: repeatExpected });
-
-    // 6) Player controls: play/pause bridge state, seek buttons and persistent controls.
-    const player = page.locator('#pbar');
-    assertOk(await player.locator('#pwb').isVisible(), 'Player persistente: botão play/pause não está visível.');
-    assertOk(await player.locator('#pwsh').isVisible(), 'Player persistente: aleatório não está visível.');
-    assertOk(await player.locator('#pwrp').isVisible(), 'Player persistente: repetir não está visível.');
-    await player.locator('#pwb').click({ timeout: 7000 });
-    await page.waitForTimeout(120);
-    await player.locator('#pwb').click({ timeout: 7000 });
-    await page.waitForTimeout(120);
-    const mediaStates = await page.evaluate(() => window.__auditNative.mediaStates.map(x => x.state));
-    assertOk(mediaStates.includes(0) && mediaStates.includes(1), 'Player: pausa/retomada não atualizou o estado de mídia.');
-    actions.push({ action: 'player:play-pause', result: 'passed', states: mediaStates });
-    const seekForward = player.locator('button[aria-label="Avançar 10 segundos"]');
-    const seekBack = player.locator('button[aria-label="Voltar 10 segundos"]');
-    assertOk(await seekForward.isVisible() && await seekBack.isVisible(), 'Player: controles de avanço/retrocesso não estão visíveis.');
-    await seekForward.click({ timeout: 7000 });
-    await seekBack.click({ timeout: 7000 });
-    actions.push({ action: 'player:seek-forward-back', result: 'passed' });
-    actions.push({ action: 'player:play-pause-seek-forward-back', result: 'passed' });
-
-    // 7) Category queue: switching back from favorites must restore category context.
-    await click(page, '#bp .rima-v43-toggle', actions, 'favorites:close-list');
+    // 7) Category queue context is confirmed in setup; controls are exercised in live stage.
     const categoryAgain = page.locator('#bp .row .tag.chip').filter({ hasText: category }).first();
     await categoryAgain.click({ timeout: 7000 });
     await waitFor(page, () => document.querySelectorAll('#bp .bsl .bi .mc').length >= 3, null, 'category-restored', 8000);
-    const categoryTrack = await selectTrack(page, '#bp', Math.min(3, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
+    await selectTrack(page, '#bp', Math.min(2, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
     await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria', null, { timeout: 7000 });
-    const categoryTitle = await page.locator('#pwn').innerText();
-    const categoryShuffle = page.locator('#pwsh');
-    if (await categoryShuffle.evaluate(el => el.classList.contains('on'))) await categoryShuffle.click({ timeout: 7000 });
-    await categoryShuffle.click({ timeout: 7000 });
-    await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
-    await favNext.click({ timeout: 7000 });
-    await page.waitForFunction((previous) => {
-      const title = document.querySelector('#pwn');
-      return !!title && String(title.textContent || '').replace(/\s+/g, ' ').trim() !== String(previous || '').replace(/\s+/g, ' ').trim();
-    }, categoryTitle, { timeout: 7000 });
-    actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle) });
+    actions.push({ action: 'playlist:category-queue-start', result: 'queue-context-confirmed-player-gated-in-setup' });
 
     // 8) Enter the live stage, validate BPM policy, rhyme hints and viewport stability.
     await click(page, '#train-step-2 .training-footer .go', actions, 'training:open-live-stage');
@@ -608,39 +550,96 @@ async function runPersona(browser, bot, globalCounters) {
     assertOk(await page.locator('#lv #stg').isVisible(), 'Orientação: palco não retornou ao viewport original.');
     actions.push({ action: 'orientation:portrait-landscape-roundtrip', result: 'passed' });
 
-    // Favorites list in the live selector must be synchronized with setup favorites.
+    // Favorites list in the live selector must synchronize with setup.
     const stageFavoriteToggle = page.locator('#bq .rima-v43-toggle').first();
     await stageFavoriteToggle.waitFor({ state: 'visible', timeout: 7000 });
     await stageFavoriteToggle.click({ timeout: 7000 });
     await waitFor(page, () => !!document.querySelector('#bq .rima-v43-favlist') && getComputedStyle(document.querySelector('#bq .rima-v43-favlist')).display !== 'none', null, 'stage-favorites-visible', 6000);
-    assertOk(await page.locator('#bq .rima-v43-fav-row').count() >= 1, 'Favoritos: lista não sincronizou entre configuração e palco.');
-    const stageFavVisual = await inspectVisual(page, 'stage-favorites-list');
-    visual.push(stageFavVisual);
+    assertOk(await page.locator('#bq .rima-v43-fav-row').count() === 2, 'Favoritos: lista não sincronizou entre configuração e palco.');
+    visual.push(await inspectVisual(page, 'stage-favorites-list'));
     actions.push({ action: 'favorites:sync-setup-to-stage', result: 'passed' });
-    await stageFavoriteToggle.click({ timeout: 7000 });
-    await page.waitForTimeout(100);
 
-    // 9) Offline playback: a downloaded favorite must read the local file with network disabled.
+    // 9) Offline playback: play the downloaded favorite while network is disabled.
     const offlinePlay = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey1 + '"] [data-v43-play]').first();
     await offlinePlay.waitFor({ state: 'visible', timeout: 7000 });
     const localReadsBefore = await page.evaluate(() => window.__auditNative.localReads.length);
     await context.setOffline(true);
     await offlinePlay.click({ timeout: 7000 });
-    await page.waitForFunction((before) => window.__auditNative.localReads.length > before, localReadsBefore, { timeout: 8000 });
+    await page.waitForFunction(before => window.__auditNative.localReads.length > before, localReadsBefore, { timeout: 8000 });
     const localReadsAfter = await page.evaluate(() => window.__auditNative.localReads.length);
-    metrics.localReadsBefore = localReadsBefore;
-    metrics.localReadsAfter = localReadsAfter;
+    metrics.localReadsBefore = localReadsBefore; metrics.localReadsAfter = localReadsAfter;
     assertOk(localReadsAfter > localReadsBefore, 'Offline: o player não leu o arquivo local depois de salvar o beat.');
     await context.setOffline(false);
-    assertOk(localReadsAfter - localReadsBefore === 1, 'Offline: era esperada exatamente uma leitura do arquivo local por reprodução.');
+    assertOk(localReadsAfter - localReadsBefore === 1, 'Offline: era esperada exatamente uma leitura local por reprodução.');
     actions.push({ action: 'offline:play-saved-track-without-network', result: 'local-file-read', localReads: localReadsAfter - localReadsBefore });
+
+    // V51 exposes the persistent player after live-stage audio, not in setup.
+    const player = page.locator('#pbar');
+    await waitVisible(page, '#pbar #pwb', 'player play/pause after live-stage offline playback');
+    assertOk(await player.locator('#pwsh').isVisible() && await player.locator('#pwrp').isVisible(), 'Player: shuffle/repeat não estão visíveis no palco ao vivo.');
+    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos', null, { timeout: 7000 });
+    const favoritePlayerTitle = await page.locator('#pwn').innerText();
+    await page.locator('#pwsh').click({ timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
+    const favNext = page.locator('#pbar .pw-controls button[aria-label="Próximo beat"]');
+    await favNext.click({ timeout: 7000 });
+    await page.waitForFunction(previous => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g,' ').trim() !== String(previous || '').replace(/\\s+/g,' ').trim(), favoritePlayerTitle, { timeout: 7000 });
+    const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
+    assertOk(favoriteTitles.some(t => cleanText(t) === cleanText(shuffledFavoriteTitle)) && cleanText(shuffledFavoriteTitle) !== cleanText(favoritePlayerTitle), 'Shuffle de Favoritos saiu da fila ou não avançou.');
+    await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
+    await page.waitForFunction(expected => cleanText(document.querySelector('#pwn')?.textContent || '') === cleanText(expected), favoritePlayerTitle, { timeout: 7000 });
+    actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
+
+    const repeatExpected = ['Repetindo este beat','Repetindo a lista','Seguir a fila'];
+    for (const expected of repeatExpected) {
+      await page.locator('#pwrp').click({ timeout: 7000 });
+      await page.waitForFunction(e => document.querySelector('#pwrp')?.getAttribute('aria-label') === e, expected, { timeout: 5000 });
+    }
+    actions.push({ action: 'playlist:repeat-one-all-off', result: 'passed', states: repeatExpected });
+
+    await player.locator('#pwb').click({ timeout: 7000 }); await page.waitForTimeout(120);
+    await player.locator('#pwb').click({ timeout: 7000 }); await page.waitForTimeout(120);
+    const mediaStates = await page.evaluate(() => window.__auditNative.mediaStates.map(x=>x.state));
+    assertOk(mediaStates.includes(0) && mediaStates.includes(1), 'Player: pausa/retomada não atualizou o estado de mídia.');
+    actions.push({ action: 'player:play-pause', result: 'passed', states: mediaStates });
+    const seekForward = player.locator('button[aria-label="Avançar 10 segundos"]'), seekBack = player.locator('button[aria-label="Voltar 10 segundos"]');
+    assertOk(await seekForward.isVisible() && await seekBack.isVisible(), 'Player: seek não está visível.');
+    await seekForward.click({ timeout: 7000 }); await seekBack.click({ timeout: 7000 });
+    actions.push({ action: 'player:seek-forward-back', result: 'passed' });
+    actions.push({ action: 'player:play-pause-seek-forward-back', result: 'passed' });
+
+    // Category playlist shuffle/next/previous is exercised while the stage player is visible.
+    await stageFavoriteToggle.click({ timeout: 7000 });
+    await waitFor(page, () => document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, null, 'stage-category-restored', 8000);
+    const stageCategoryChip = page.locator('#bq .row .tag.chip').filter({ hasText: category }).first();
+    await stageCategoryChip.waitFor({ state: 'visible', timeout: 7000 });
+    await stageCategoryChip.click({ timeout: 7000 });
+    await waitFor(page, () => document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, null, 'stage-category-loaded', 8000);
+    const stageRowCount = await page.locator('#bq .bsl .bi').count();
+    await selectTrack(page, '#bq', Math.min(2, stageRowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
+    await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria', null, { timeout: 7000 });
+    const categoryTitle = await page.locator('#pwn').innerText();
+    const categoryShuffle = page.locator('#pwsh');
+    if (await categoryShuffle.evaluate(el => el.classList.contains('on'))) await categoryShuffle.click({ timeout: 7000 });
+    await categoryShuffle.click({ timeout: 7000 });
+    await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
+    await favNext.click({ timeout: 7000 });
+    await page.waitForFunction(previous => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g,' ').trim() !== String(previous || '').replace(/\\s+/g,' ').trim(), categoryTitle, { timeout: 7000 });
+    const categoryNextTitle = await page.locator('#pwn').innerText();
+    assertOk(cleanText(categoryNextTitle) !== cleanText(categoryTitle), 'Shuffle de categoria não avançou para outra faixa.');
+    await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
+    await page.waitForFunction(expected => cleanText(document.querySelector('#pwn')?.textContent || '') === cleanText(expected), categoryTitle, { timeout: 7000 });
+    actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle), nextBeat: cleanText(categoryNextTitle) });
+
+    // Verify the shared live-stage favorite store still supports removing a second favorite.
+    await stageFavoriteToggle.click({ timeout: 7000 });
+    await waitFor(page, () => !!document.querySelector('#bq .rima-v43-favlist') && getComputedStyle(document.querySelector('#bq .rima-v43-favlist')).display !== 'none', null, 'stage-favorites-restored-for-remove', 6000);
     const stageSecondHeart = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-heart]');
     await stageSecondHeart.waitFor({ state: 'visible', timeout: 6000 });
     await stageSecondHeart.click({ timeout: 6000 });
     await checkFavoriteStore(page, favoriteKey2, false, 'favorites:remove-from-stage');
     actions.push({ action: 'favorites:remove-from-live-stage', result: 'removed', key: favoriteKey2 });
-    await stageFavoriteToggle.click({ timeout: 7000 });
-    await page.waitForTimeout(100);
+    await stageFavoriteToggle.click({ timeout: 7000 }); await page.waitForTimeout(100);
 
     // Stage Back must restore step 2 and its catalog, not a blank/hidden page.
     await click(page, '#lv .bk', actions, 'navigation:stage-back');
