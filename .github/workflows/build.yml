@@ -115,6 +115,29 @@ jobs:
           BUILD_DIR="$(dirname "$SETTINGS_FILE")"
           echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
           echo "Projeto Gradle encontrado em: $BUILD_DIR"
+      - name: Bloquear build quando a fonte não for a versão 3.6.3 real
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$BUILD_DIR/app/build.gradle" <<'PY'
+          import re, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          if not p.is_file():
+              raise SystemExit("BUILD_BLOCKED: app/build.gradle não encontrado.")
+          s = p.read_text(encoding="utf-8")
+          name = re.search(r"\\bversionName\\s*(?:=\\s*)?['\\\"]([^'\\\"]+)['\\\"]", s)
+          code = re.search(r"\\bversionCode\\s*(?:=\\s*)?(\\d+)", s)
+          actual = (name.group(1) if name else "ausente", int(code.group(1)) if code else -1)
+          expected = ("3.6.3", 105)
+          print(f"Fonte encontrada: versionName={actual[0]}, versionCode={actual[1]}")
+          if actual != expected:
+              raise SystemExit(
+                  "BUILD_BLOCKED: build cancelado para não publicar um downgrade. "
+                  f"Esperada fonte 3.6.3/code105; recebida {actual[0]}/code{actual[1]}. "
+                  "O RimaLab.zip atual do repositório não é a base 3.6.3."
+              )
+          PY
       - name: Aplicar correções de interface, player e notificações
         shell: bash
         run: |
@@ -458,6 +481,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+      - name: Conferir versão de destino antes de gerar qualquer APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$BUILD_DIR/app/build.gradle" <<'PY'
+          import re, sys
+          from pathlib import Path
+          s = Path(sys.argv[1]).read_text(encoding="utf-8")
+          name = re.search(r"\\bversionName\\s*(?:=\\s*)?['\\\"]([^'\\\"]+)['\\\"]", s)
+          code = re.search(r"\\bversionCode\\s*(?:=\\s*)?(\\d+)", s)
+          actual = (name.group(1) if name else "ausente", int(code.group(1)) if code else -1)
+          if actual != ("3.6.4", 106):
+              raise SystemExit(f"BUILD_BLOCKED: o pipeline não pode exportar {actual[0]}/code{actual[1]} como versão 3.6.4.")
+          print("Versão confirmada: 3.6.4 / versionCode 106.")
+          PY
       - name: Compilar APK
         shell: bash
         run: |
