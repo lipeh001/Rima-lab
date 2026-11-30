@@ -9,16 +9,15 @@ if not html_path.is_file():
     raise SystemExit("V95_FAIL: HTML do app ausente")
 h = html_path.read_text(encoding="utf-8")
 marker = "rimalab-v95-player-queue-recovery-stable-word"
-if marker in h:
-    raise SystemExit("V95_FAIL: patch já aplicado")
-
 def once(old, new, label):
     global h
     n = h.count(old)
-    if n != 1:
-        raise SystemExit(f"V95_FAIL: {label}: esperado 1 trecho, encontrado {n}")
-    h = h.replace(old, new, 1)
-
+    if n == 1:
+        h = h.replace(old, new, 1)
+        return
+    if n == 0 and new in h:
+        return
+    raise SystemExit(f"V95_FAIL: {label}: expected one original or already-patched segment; found {n}")
 # V51 can reapply display:none!important inline after V93/V94 remove it.
 # Match the specificity of the legacy body.pl:not(.sy):not(.rima-player-visible) #pbar rule.
 player_css = r'''<style id="rimalab-v95-player-queue-recovery-stable-word">
@@ -129,10 +128,11 @@ for tag, block_id in [
 ]:
     pattern = re.compile(r'<'+tag+r'\s+id="'+re.escape(block_id)+r'">.*?</'+tag+r'>', re.S)
     h, removed = pattern.subn('', h)
-    if removed != 1:
-        raise SystemExit(f"V95_FAIL: cleanup {block_id}: expected 1 block, found {removed}")
+    if removed > 1 or (removed == 0 and block_id in h):
+        raise SystemExit(f"V95_FAIL: cleanup {block_id}: expected one removable block or already absent; found {removed}")
 
 # Strong specificity for hidden list scroll area in landscape; preserve touch scrolling.
-h = h.replace("</body>", "\n" + player_css + "\n</body>", 1) if "</body>" in h else h + "\n" + player_css
+if marker not in h:
+    h = h.replace("</body>", "\n" + player_css + "\n</body>", 1) if "</body>" in h else h + "\n" + player_css
 html_path.write_text(h, encoding="utf-8")
 print("V95_OK: player live persistente; fila de favoritos/categoria avança ao falhar; timeouts limitados; palavra sem salto de escala; lista horizontal rolável.")
