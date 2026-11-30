@@ -901,13 +901,16 @@ async function runPersona(browser, bot, globalCounters) {
     // skips it once, then continues with another saved favorite without waiting 35 seconds.
     const failedFavoritePlay = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-play]').first();
     await page.evaluate(key => window.__auditNative.failAudioKeys.push(String(key)), favoriteKey2);
+    const favoriteRecoveryStarted=Date.now();
     await failedFavoritePlay.click({ timeout: 7000 });
     await page.waitForFunction(key => !!window.ZS && String(window.ZS.key || '') !== String(key), favoriteKey2, { timeout: 12000 });
     const recoveredFavoriteKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
+    const favoriteRecoveryLatencyMs=Date.now()-favoriteRecoveryStarted;
+    assertOk(favoriteRecoveryLatencyMs<=3000, 'Recuperação de beat favorito demorou '+favoriteRecoveryLatencyMs+'ms.');
     assertOk([favoriteKey1, favoriteKey2].includes(recoveredFavoriteKey) && recoveredFavoriteKey !== favoriteKey2,
       'Falha de áudio não avançou para outro beat favorito: ' + recoveredFavoriteKey);
     assertOk(await page.locator('#pbar').isVisible(), 'Player desapareceu durante a recuperação de faixa favorita.');
-    actions.push({ action: 'playlist:failed-favorite-auto-skip', result: 'passed', failedKey: favoriteKey2, recoveredKey: recoveredFavoriteKey });
+    actions.push({ action: 'playlist:failed-favorite-auto-skip', result: 'passed', failedKey: favoriteKey2, recoveredKey: recoveredFavoriteKey, latencyMs: favoriteRecoveryLatencyMs });
 
     await player.locator('#pwb').click({ timeout: 7000 }); await page.waitForTimeout(120);
     await player.locator('#pwb').click({ timeout: 7000 }); await page.waitForTimeout(120);
@@ -933,12 +936,15 @@ async function runPersona(browser, bot, globalCounters) {
     const failedCategoryKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
     const failedCategoryTitle = await page.locator('#pwn').innerText();
     await page.evaluate(key => window.__auditNative.failAudioKeys.push(String(key)), failedCategoryKey);
+    const categoryRecoveryStarted=Date.now();
     await page.locator('#bq .bsl .bi .mc.on').first().click({ timeout: 7000 });
     await page.waitForFunction(key => !!window.ZS && String(window.ZS.key || '') !== String(key), failedCategoryKey, { timeout: 12000 });
     const recoveredCategoryKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
+    const categoryRecoveryLatencyMs=Date.now()-categoryRecoveryStarted;
+    assertOk(categoryRecoveryLatencyMs<=3000, 'Recuperação de beat da categoria demorou '+categoryRecoveryLatencyMs+'ms.');
     assertOk(recoveredCategoryKey !== failedCategoryKey && String(window.ZS.s||'') === category,
       'Falha de áudio não avançou para outra faixa da mesma categoria: '+recoveredCategoryKey);
-    actions.push({ action: 'playlist:failed-category-auto-skip', result: 'passed', failedKey: failedCategoryKey, failedTitle: cleanText(failedCategoryTitle), recoveredKey: recoveredCategoryKey });
+    actions.push({ action: 'playlist:failed-category-auto-skip', result: 'passed', failedKey: failedCategoryKey, failedTitle: cleanText(failedCategoryTitle), recoveredKey: recoveredCategoryKey, latencyMs: categoryRecoveryLatencyMs });
     await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 }).catch(async error => {
       const diagnostic = await page.evaluate(() => ({ bodyClass: document.body.className, playerDisplay: getComputedStyle(document.querySelector('#pbar')).display, playerRect: (() => { const r=document.querySelector('#pbar').getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(), playing: typeof play !== 'undefined' ? !!play : null, playerPlaying: typeof zPL !== 'undefined' ? !!zPL : null, currentTrack: window.ZS ? {key:ZS.key,name:ZS.name,category:ZS.s} : null }));
       throw new Error('APP_DEFECT:PLAYER_CATEGORY_QUEUE: player oculto após selecionar a fila da categoria. Diagnóstico: ' + JSON.stringify(diagnostic) + '; ' + String(error.message || error));
@@ -1187,7 +1193,7 @@ async function runPersona(browser, bot, globalCounters) {
       favoritesPlaylistStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-start')).length,
       categoryQueueStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-queue-start')).length,
       favoritesShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous')).length,
-      failedFavoriteAutoSkip: personas.filter(p => p.actions.some(a => a.action === 'playlist:failed-favorite-auto-skip')).length,
+      failedFavoriteAutoSkip: personas.filter(p => p.actions.some(a => a.action === 'playlist:failed-favorite-auto-skip' && a.latencyMs <= 3000)).length,
       repeatCycle: personas.filter(p => p.actions.some(a => a.action === 'playlist:repeat-one-all-off' && Array.isArray(a.states) && a.states.length === 3)).length,
       categoryPlaylistShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next-previous')).length,
       playerPlayPause: personas.filter(p => p.actions.some(a => a.action === 'player:play-pause')).length,
@@ -1201,7 +1207,7 @@ async function runPersona(browser, bot, globalCounters) {
       landscapeSelectorIsolation: personas.filter(p => p.actions.some(a => a.action === 'landscape:selector-columns-isolated')).length,
       landscapeListScroll: personas.filter(p => p.actions.some(a => a.action === 'landscape:list-scroll')).length,
       stageWordScaleStable: personas.filter(p => p.actions.some(a => a.action === 'stage:word-scale-stable')).length,
-      failedCategoryAutoSkip: personas.filter(p => p.actions.some(a => a.action === 'playlist:failed-category-auto-skip')).length,
+      failedCategoryAutoSkip: personas.filter(p => p.actions.some(a => a.action === 'playlist:failed-category-auto-skip' && a.latencyMs <= 3000)).length,
       stageBack: personas.filter(p => p.actions.some(a => a.action === 'navigation:stage-back')).length,
       aulasLessonToDrill: personas.filter(p => p.actions.some(a => a.action === 'aulas:lesson-to-live-drill')).length,
       aulasReturn: personas.filter(p => p.actions.some(a => a.action === 'aulas:live-drill-return')).length,
