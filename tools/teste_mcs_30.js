@@ -60,6 +60,8 @@ const shim=String.raw`<script>(()=> {
    const page=await browser.newPage({viewport,isMobile:!wide,hasTouch:true});
    const localErrors=[];
    page.on('pageerror',e=>localErrors.push(String(e)));
+   let category='';let modeName='';const personaActions=[];
+   try{
    const source=html.replace(/<head([^>]*)>/i,(_,attrs)=>'<head'+attrs+'>'+shim);
    await page.setContent(source,{waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>{
@@ -74,23 +76,27 @@ const shim=String.raw`<script>(()=> {
     await page.waitForTimeout(100);
    };
    await page.waitForSelector('#train-step-1 .go',{timeout:12000});
-   await click('#md .mc');
+   const modeCards=page.locator('#md .mc');
+   const modeCount=await modeCards.count();
+   const modeIndex=bot<=modeCount?bot-1:Math.floor(rnd()*Math.max(1,modeCount));
+   modeName=(await modeCards.nth(modeIndex).innerText()).replace(/\\s+/g,' ').trim().slice(0,90);
+   await modeCards.nth(modeIndex).click({timeout:10000});await page.waitForTimeout(80);personaActions.push('mode:'+modeName);
    await click('#train-step-1 .go');
    await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
 
    // Load and select a deterministic instrumental in one of the three categories.
-   const category=['Boom bap','Trap','Drill'][Math.floor(rnd()*3)];
+   category=['Boom bap','Trap','Drill'][Math.floor(rnd()*3)];
    const chip=page.locator('#bp .row .tag.chip').filter({hasText:category}).first();
    await chip.waitFor({state:'visible',timeout:10000});
    await chip.click({timeout:10000});
    await page.waitForFunction(()=>document.querySelectorAll('#bp .bsl .bi .mc').length>0,null,{timeout:10000});
    const beatCount=await page.locator('#bp .bsl .bi .mc').count();
    const firstBeat=page.locator('#bp .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,beatCount)));
-   await firstBeat.click({timeout:10000});
+   await firstBeat.click({timeout:10000});personaActions.push('beat:selected');
    await page.waitForFunction(()=>!!document.querySelector('#bp .bsl .bi .mc.on'),null,{timeout:5000});
    {
     const fav=page.locator('#bp .rima-v43-toggle').first();
-    if(await fav.count())await fav.click({timeout:10000});
+    if(await fav.count()){await fav.click({timeout:10000});personaActions.push('favorite:toggle-setup');}
    }
 
    // Start the stage only after a real list selection; verify that it opens.
@@ -112,7 +118,20 @@ const shim=String.raw`<script>(()=> {
    }
    if(rnd()<0.45){
     const fav=page.locator('#bq .rima-v43-toggle').first();
-    if(await fav.count())await fav.click({timeout:10000});
+    if(await fav.count()){await fav.click({timeout:10000});personaActions.push('favorite:toggle-stage');}
+   }
+   // Rhyme hint, BPM buttons and persistent-player controls are part of the normal workflow.
+   const hintToggle=page.locator('#rmt').first();
+   if(await hintToggle.count()&&await hintToggle.isVisible().catch(()=>false)&&rnd()<0.75){await hintToggle.click({timeout:5000});personaActions.push('hint:toggle');}
+   const bpmButtons=page.locator('#lv .card .row.nw .bpa');
+   const bpmCount=await bpmButtons.count();
+   if(bpmCount){const bpmIndex=Math.floor(rnd()*bpmCount);await bpmButtons.nth(bpmIndex).click({timeout:5000});personaActions.push('bpm:'+bpmIndex);}
+   const playerActions=['#pbar .pw-controls button:nth-child(1)','#pwb','#pbar .pw-controls button:nth-child(3)','#pwsh','#pwrp'];
+   for(const selector of playerActions){
+    const control=page.locator(selector).first();
+    if(await control.count()&&await control.isVisible().catch(()=>false)&&rnd()<0.5){
+     await control.click({timeout:5000});await page.waitForTimeout(60);personaActions.push('player:'+selector);
+    }
    }
    // A change in orientation while the stage is active must not collapse or hide the stage.
    if(rnd()<0.7){
@@ -132,28 +151,35 @@ const shim=String.raw`<script>(()=> {
     if(favoriteCount){await favoriteRows.first().click({timeout:5000});await page.waitForFunction(()=>!!document.querySelector('#bq .bsl .bi .mc.on'),null,{timeout:5000});}
    }
 
-   // Exit and re-enter setup for half the personas to cover navigation stability.
+   // Exit the live stage and require a visible setup screen immediately,
+   // including when the persona is still in landscape and no resize follows Back.
    await click('#lv .bk');
    await page.waitForFunction(()=>document.querySelector('#lv').hidden,null,{timeout:10000});
+   await page.waitForFunction(()=>{
+    const s=document.querySelector('#train-step-2');
+    return !!s&&!s.hidden&&s.getBoundingClientRect().width>0&&getComputedStyle(s).display!=='none';
+   },null,{timeout:8000});
+   personaActions.push('navigation:stage-back-restored-step2');
    if(rnd()<0.6){
-    const step1=page.locator('#train-step-1');
-    const step2=page.locator('#train-step-2');
-    if(await step1.isVisible()){
-     await click('#train-step-1 .go');
-    }else if(await step2.isVisible()){
-     await click('#train-step-2 .bk');
-     await page.waitForFunction(()=>!document.querySelector('#train-step-1').hidden,null,{timeout:8000});
-     await click('#train-step-1 .go');
-    }else throw new Error('Navigation retour: aucune etapa de configuração visível.');
+    await click('#train-step-2 .bk');
+    await page.waitForFunction(()=>!document.querySelector('#train-step-1').hidden,null,{timeout:8000});
+    personaActions.push('navigation:step2-back-step1');
+    await click('#train-step-1 .go');
     await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
+    personaActions.push('navigation:step1-forward-step2');
    }
    if(localErrors.length)errors.push({bot,errors:localErrors});
-   results.push({bot,viewport:wide?'landscape':'portrait',category,selected:true,stageOpened:true,errors:localErrors.length});
-   await page.close();
+   results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:true});
+   }catch(e){
+    const message=String(e&&e.message||e);
+    errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,actions:personaActions});
+    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,error:message,ok:false});
+    console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,actions:personaActions}));
+   }finally{await page.close().catch(()=>{});}
   }
  } finally {await browser.close();}
  console.log('50 MC SIMULATION RESULTS seed='+seed+' : '+JSON.stringify(results));
  if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
- console.log('50/50 seeded-random persona sessions completed: selection, favorites, stage entry, live category changes, orientation transitions, and navigation passed without uncaught page errors.');
+ console.log('50 persona sessions executed with per-persona error isolation; report distinguishes passing and failing journeys across modes, selection, favorites, hints, BPM, player, orientation transitions and navigation.');
 })().catch(e=>{console.error('50 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
