@@ -66,8 +66,17 @@ elif "'POSTE':['goste','encoste','desgoste','aposte']" not in html:
 # Stop the word entrance animation and give the beat halo enough time to appear.
 replace_once("$('#cs').textContent=c.sub;stamp(w);WD.nw++",
              "$('#cs').textContent=c.sub;WD.nw++", 'animação de entrada da palavra')
-replace_once("setTimeout(()=>e.classList.remove('hit'),210)",
-             "setTimeout(()=>e.classList.remove('hit'),440)", 'duração da iluminação no pulso')
+# Earlier runtime variants remove/re-add .hit on every audio pulse and let the CSS
+# keyframe own the 440 ms lifetime. Only migrate the legacy explicit 210 ms timer.
+legacy_pulse_timer = "setTimeout(()=>e.classList.remove('hit'),210)"
+current_pulse_timer = "setTimeout(()=>e.classList.remove('hit'),440)"
+pulse_retrigger = "$('#stg,#bt .stage').forEach(e=>{e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit')})"
+if legacy_pulse_timer in html:
+    replace_once(legacy_pulse_timer, current_pulse_timer, 'duração da iluminação no pulso')
+elif current_pulse_timer in html or pulse_retrigger in html:
+    pass
+else:
+    raise SystemExit('V12_FAIL: nenhum mecanismo conhecido de disparo do pulso de palco')
 
 # Replace the old scaleX/nowrap fit script that lost to CSS !important rules.
 start_tag = '<style id="rima-word-fit-v9">'
