@@ -159,6 +159,8 @@ on:
       - 'tools/teste_visual_v93.js'
       - 'tools/patch_visual_v94.py'
       - 'tools/teste_visual_v94.js'
+      - 'tools/patch_rimalab_v95.py'
+      - 'tools/teste_rimalab_v95.js'
       - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
@@ -634,6 +636,13 @@ jobs:
         run: |
           node tools/teste_visual_v94.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir player, recuperação de fila, palavra e rolagem horizontal V95
+        run: python3 tools/patch_rimalab_v95.py "$BUILD_DIR"
+      - name: Validar player, recuperação de fila, palavra e rolagem V95
+        shell: bash
+        run: |
+          node tools/teste_rimalab_v95.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
@@ -669,6 +678,8 @@ jobs:
           grep -q 'rimalab-live-stage-player-persistent-v93' "$HTML"
           grep -q 'window.rimaV93SyncPlayer=apply' "$HTML"
           grep -q 'rimalab-v94-interaction-visibility-word-wrap' "$HTML"
+          grep -q 'rimalab-v95-player-queue-recovery-stable-word' "$HTML"
+          grep -q 'window.rimaV41AdvanceFailedTrack=advanceFailedTrack' "$HTML"
           grep -q "const selectedTrack=!!(window.ZS&&window.ZS.k==='lib'&&String(window.ZS.key||'').trim());" "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
           grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
@@ -768,6 +779,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v93.js" "$GITHUB_WORKSPACE/review/teste_visual_v93.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v94.py" "$GITHUB_WORKSPACE/review/patch_visual_v94.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v94.js" "$GITHUB_WORKSPACE/review/teste_visual_v94.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_rimalab_v95.py" "$GITHUB_WORKSPACE/review/patch_rimalab_v95.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_rimalab_v95.js" "$GITHUB_WORKSPACE/review/teste_rimalab_v95.js"
           mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
           cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
           if [ -n "$BUILD_DIR" ]; then
