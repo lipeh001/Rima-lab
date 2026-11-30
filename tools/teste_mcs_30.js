@@ -1,54 +1,134 @@
 #!/usr/bin/env node
 'use strict';
-// 30 scripted MC personas: UI-only browser journeys with varied viewport, choices and repeated transitions.
+// 30 scripted MC personas: deterministic UI journeys with isolated browser contexts,
+// controlled instrumental catalog fixtures, WAV playback fixture and varied viewports.
 const fs=require('fs'),path=require('path'),{chromium}=require('playwright');
-const root=path.resolve(process.argv[2]||'.'), html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
+const root=path.resolve(process.argv[2]||'.');
+const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
 const errors=[],results=[];
-const shim='<script>(()=>{const m=new Map();Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(String(k),String(v)),removeItem:k=>m.delete(String(k),String(v)),clear:()=>m.clear()}});window.RimaNative={baixar:()=>{},apagar:()=>{},lista:()=>"[]",mediaState:()=>{}}})()</script>';
+const shim=String.raw\`<script>(()=> {
+ const store=new Map();
+ Object.defineProperty(window,'localStorage',{configurable:true,value:{
+  getItem:k=>store.has(String(k))?store.get(String(k)):null,
+  setItem:(k,v)=>store.set(String(k),String(v)),
+  removeItem:k=>store.delete(String(k)),
+  clear:()=>store.clear()
+ }});
+ const styleName={'Boom bap':'Boom bap','Trap':'Trap','Drill':'UK Drill'};
+ const fixtures=style=>Array.from({length:55},(_,i)=>({
+  id:'rima-test-'+style.toLowerCase().replace(/[^a-z]+/g,'-')+'-'+String(i+1).padStart(2,'0'),
+  name:styleName[style]+' instrumental beat '+String(i+1).padStart(2,'0'),
+  artist_name:'Rima Lab Test Artist '+style+' '+(i+1),
+  artist_id:'artist-'+style+'-'+(i+1),
+  audio:'https://fixture.invalid/'+encodeURIComponent(style)+'/'+(i+1)+'.mp3',
+  shareurl:'https://fixture.invalid/track/'+encodeURIComponent(style)+'/'+(i+1),
+  duration:180,
+  musicinfo:{vocalinstrumental:'instrumental',tags:{
+   genres:['hip hop','rap'],vartags:[style.toLowerCase(),'instrumental','beat'],
+   instruments:['drums'],moods:['underground']
+  }}
+ }));
+ function wav(){
+  const samples=44100,buffer=new ArrayBuffer(44+samples*2),v=new DataView(buffer);
+  const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  str(0,'RIFF');v.setUint32(4,36+samples*2,true);str(8,'WAVE');str(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);
+  v.setUint16(34,16,true);str(36,'data');v.setUint32(40,samples*2,true);
+  return buffer;
+ }
+ const audio=wav(),nativeFetch=window.fetch.bind(window);
+ window.fetch=(input,init)=>{
+  const url=typeof input==='string'?input:(input&&input.url)||'';
+  if(url.startsWith('dl/'))return Promise.resolve(new Response(audio.slice(0),{status:200,headers:{'Content-Type':'audio/wav'}}));
+  return nativeFetch(input,init);
+ };
+ window.RimaNative={
+  baixar:(key,source,perm)=>setTimeout(()=>{if(window.__dl)window.__dl(key,'ok',perm)},5),
+  apagar:()=>{},lista:()=>'[]',mediaState:()=>{},pedirNotif:()=>{},
+  chave:()=>'rima-lab-playwright-fixture-key',
+  buscar:(style,url)=>setTimeout(()=>{
+   if(window.__jm)window.__jm(style,JSON.stringify({results:fixtures(style)}));
+  },0)
+ };
+})();</script>\`;
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
   for(let bot=1;bot<=30;bot++){
-   const wide=bot%3===0, page=await browser.newPage({viewport:wide?{width:852,height:393}:{width:393,height:852},isMobile:!wide,hasTouch:true});
-   const localErrors=[];page.on('pageerror',e=>localErrors.push(String(e)));
-   await page.setContent(shim+html,{waitUntil:'domcontentloaded',timeout:30000});
-   await page.waitForFunction(()=>{const s=document.querySelector('#rima-splash');return !s||s.classList.contains('done')},{timeout:15000});
-   const click=async sel=>{const el=page.locator(sel).first();await el.waitFor({state:'visible',timeout:10000});await el.scrollIntoViewIfNeeded();await el.click({timeout:10000});await page.waitForTimeout(100)};
+   const wide=bot%3===0,viewport=wide?{width:852,height:393}:{width:393,height:852};
+   const page=await browser.newPage({viewport,isMobile:!wide,hasTouch:true});
+   const localErrors=[];
+   page.on('pageerror',e=>localErrors.push(String(e)));
+   const source=html.replace(/<head([^>]*)>/i,(_,attrs)=>'<head'+attrs+'>'+shim);
+   await page.setContent(source,{waitUntil:'domcontentloaded',timeout:30000});
+   await page.waitForFunction(()=>{
+    const s=document.querySelector('#rima-splash');
+    return !s||s.classList.contains('done');
+   },null,{timeout:15000});
+   const click=async sel=>{
+    const el=page.locator(sel).first();
+    await el.waitFor({state:'visible',timeout:10000});
+    await el.scrollIntoViewIfNeeded();
+    await el.click({timeout:10000});
+    await page.waitForTimeout(100);
+   };
    await page.waitForSelector('#train-step-1 .go',{timeout:12000});
-   await click('#md .mc');await click('#train-step-1 .go');
-   await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,{timeout:8000});
-   // Select different categories and test selector/favorite-list mode.
-   const cat=['Boom bap','Trap','Drill'][bot%3];
-   const chip=page.locator('#bp .row .tag.chip').filter({hasText:cat}).first();
-   if(await chip.count())await chip.click({timeout:10000});
-   await page.waitForTimeout(120);
-   const toggle=page.locator('#bp .rima-v43-toggle').first();
-   if(bot%4===0&&await toggle.count()){await toggle.click({timeout:10000});await page.waitForTimeout(100);if(await toggle.count())await toggle.click({timeout:10000});}
-   const list=page.locator('#bp .bsl .bi .mc').first();
-   if(await list.count()){await list.click({timeout:10000});await page.waitForTimeout(250);}
-   // Complete setup and test changing the live selector while the stage is open.
+   await click('#md .mc');
+   await click('#train-step-1 .go');
+   await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
+
+   // Load and select a deterministic instrumental in one of the three categories.
+   const category=['Boom bap','Trap','Drill'][bot%3];
+   const chip=page.locator('#bp .row .tag.chip').filter({hasText:category}).first();
+   await chip.waitFor({state:'visible',timeout:10000});
+   await chip.click({timeout:10000});
+   await page.waitForFunction(()=>document.querySelectorAll('#bp .bsl .bi .mc').length>0,null,{timeout:10000});
+   const firstBeat=page.locator('#bp .bsl .bi .mc').first();
+   await firstBeat.click({timeout:10000});
+   await page.waitForFunction(()=>!!document.querySelector('#bp .bsl .bi .mc.on'),null,{timeout:5000});
+   if(bot%4===0){
+    const fav=page.locator('#bp .rima-v43-toggle').first();
+    if(await fav.count())await fav.click({timeout:10000});
+   }
+
+   // Start the stage only after a real list selection; verify that it opens.
    await click('#train-step-2 .training-footer .go');
-   await page.waitForFunction(()=>!document.querySelector('#lv').hidden,{timeout:12000});
-   for(const c of [['Boom bap','Trap','Drill'][bot%3],['Drill','Boom bap','Trap'][bot%3]]){
-    const liveChip=page.locator('#bq .row .tag.chip').filter({hasText:c}).first();
-    if(await liveChip.count()){await liveChip.click({timeout:10000});await page.waitForTimeout(120);}
+   await page.waitForFunction(()=>!document.querySelector('#lv').hidden,null,{timeout:12000});
+   await page.waitForSelector('#lv #stg',{state:'visible',timeout:5000});
+
+   // Change category and beat while the stage is open; verify the selected row.
+   const liveCategories=[['Boom bap','Trap','Drill'][bot%3],['Drill','Boom bap','Trap'][bot%3]];
+   for(const nextCategory of liveCategories){
+    const liveChip=page.locator('#bq .row .tag.chip').filter({hasText:nextCategory}).first();
+    await liveChip.waitFor({state:'visible',timeout:8000});
+    await liveChip.click({timeout:10000});
+    await page.waitForFunction(()=>document.querySelectorAll('#bq .bsl .bi .mc').length>0,null,{timeout:10000});
     const liveBeat=page.locator('#bq .bsl .bi .mc').first();
-    if(await liveBeat.count()){await liveBeat.click({timeout:10000});await page.waitForTimeout(250);}
+    await liveBeat.click({timeout:10000});
+    await page.waitForFunction(()=>!!document.querySelector('#bq .bsl .bi .mc.on'),null,{timeout:5000});
    }
    if(bot%5===0){
     const fav=page.locator('#bq .rima-v43-toggle').first();
-    if(await fav.count()){await fav.click({timeout:10000});await page.waitForTimeout(100);}
+    if(await fav.count())await fav.click({timeout:10000});
    }
-   // Exit stage, re-enter setup and ensure the controls remain responsive.
+
+   // Exit and re-enter setup for half the personas to cover navigation stability.
    await click('#lv .bk');
-   await page.waitForFunction(()=>document.querySelector('#lv').hidden,{timeout:10000});
-   if(bot%2===0){await click('#train-step-2 .back');await page.waitForTimeout(100);await click('#train-step-1 .go');await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,{timeout:8000});}
+   await page.waitForFunction(()=>document.querySelector('#lv').hidden,null,{timeout:10000});
+   if(bot%2===0){
+    await click('#train-step-2 .back');
+    await page.waitForTimeout(100);
+    await click('#train-step-1 .go');
+    await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
+   }
    if(localErrors.length)errors.push({bot,errors:localErrors});
-   results.push({bot,viewport:wide?'landscape':'portrait',category:cat,errors:localErrors.length});
+   results.push({bot,viewport:wide?'landscape':'portrait',category,selected:true,stageOpened:true,errors:localErrors.length});
    await page.close();
   }
  } finally {await browser.close();}
  console.log('30 MC SIMULATION RESULTS: '+JSON.stringify(results));
- if(errors.length){console.error('BOT JS ERRORS: '+JSON.stringify(errors));process.exit(1)}
- console.log('30/30 personas completed without uncaught page errors');
-})();
+ if(results.length!==30)errors.push({run:'coverage',message:'Não foram concluídas as 30 personas.'});
+ if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
+ console.log('30/30 personas completed: category selection, selected-row state, stage start, live category switching, and navigation passed without uncaught page errors.');
+})().catch(e=>{console.error('30 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
