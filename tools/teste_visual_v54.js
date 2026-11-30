@@ -20,15 +20,35 @@ const shim='<script>(()=>{const m=new Map();Object.defineProperty(window,"localS
   const setup=await page.evaluate(()=>({lists:document.querySelectorAll('#bp>.bsl').length,max:getComputedStyle(document.querySelector('#bp>.bsl')).maxHeight,overflow:getComputedStyle(document.querySelector('#bp>.bsl')).overflowY,player:getComputedStyle(document.querySelector('#pbar')).display}));
   ok('stage 2 has exactly one bounded, scrollable list',setup.lists===1&&setup.max!=='none'&&setup.overflow==='auto',JSON.stringify(setup));
   ok('player stays hidden in stage 2',setup.player==='none'||setup.player==='');
-  // O app recebe o catálogo embarcado em catalog-seed.json; no Chromium sem rede,
-  // força a mesma construção local que o app executa após carregar o cache.
+  // Use the signed-off embedded Jamendo seed when available. In CI runs where
+  // Jamendo yields no qualified seed, inject isolated offline fixtures into ZRAW
+  // and let the app's real catalog builder, renderer and click handlers execute.
   await page.evaluate(()=>{
-    // ZLIB, RIMA_CATALOG_SEED_V8 e zBuild são declarações top-level const/function
-    // do HTML; não são propriedades de window.
-    if(typeof zBuild==='function')zBuild('Boom bap');
-    const seeded=typeof RIMA_CATALOG_SEED_V8!=='undefined'&&Array.isArray(RIMA_CATALOG_SEED_V8['Boom bap']);
-    const rows=seeded?RIMA_CATALOG_SEED_V8['Boom bap']:[];
-    if(typeof ZLIB!=='undefined'&&rows.length)ZLIB['Boom bap'][1]=rows.slice(0,87);
+    const seeded=typeof RIMA_CATALOG_SEED_V8!=='undefined'&&Array.isArray(RIMA_CATALOG_SEED_V8['Boom bap'])&&RIMA_CATALOG_SEED_V8['Boom bap'].length>1;
+    if(!seeded&&typeof ZRAW!=='undefined'&&typeof zBuild==='function'){
+      for(const style of ['Boom bap','Trap','Drill']){
+        const slug=style.toLowerCase().replace(/[^a-z]+/g,'-');
+        ZRAW[style]=Array.from({length:55},(_,i)=>[
+          'https://fixture.invalid/audio/'+slug+'/'+(i+1)+'.mp3',
+          style+' instrumental beat '+String(i+1).padStart(2,'0'),
+          92,0,'rima-v54-'+slug+'-'+String(i+1).padStart(2,'0'),
+          style,'Rima Lab Test Artist '+style+' '+(i+1),
+          'https://fixture.invalid/track/'+slug+'/'+(i+1),
+          'CC BY test fixture','',false
+        ]);
+        ZJS[style]='ok';
+        zBuild(style);
+      }
+    }else if(seeded&&typeof zBuild==='function'){
+      for(const style of ['Boom bap','Trap','Drill']){
+        const rows=RIMA_CATALOG_SEED_V8[style]||[];
+        if(rows.length){
+          ZRAW[style]=rows.slice(0,Math.max(87,rows.length));
+          ZJS[style]='ok';
+          zBuild(style);
+        }
+      }
+    }
     const tab=[...document.querySelectorAll('#bp button,#bp .chip,#bp [role=button]')].find(x=>/boom bap/i.test(x.textContent||''));
     if(tab)tab.click();
   });
