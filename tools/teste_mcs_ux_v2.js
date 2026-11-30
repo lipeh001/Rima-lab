@@ -587,7 +587,7 @@ async function runPersona(browser, bot, globalCounters) {
     const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
     assertOk(favoriteTitles.some(t => cleanText(t) === cleanText(shuffledFavoriteTitle)) && cleanText(shuffledFavoriteTitle) !== cleanText(favoritePlayerTitle), 'Shuffle de Favoritos saiu da fila ou não avançou.');
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
-    await page.waitForFunction(expected => cleanText(document.querySelector('#pwn')?.textContent || '') === cleanText(expected), favoritePlayerTitle, { timeout: 7000 });
+    await page.waitForFunction(expected => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g, ' ').trim() === String(expected || '').replace(/\\s+/g, ' ').trim(), favoritePlayerTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
 
     const repeatExpected = ['Repetindo este beat','Repetindo a lista','Seguir a fila'];
@@ -628,7 +628,7 @@ async function runPersona(browser, bot, globalCounters) {
     const categoryNextTitle = await page.locator('#pwn').innerText();
     assertOk(cleanText(categoryNextTitle) !== cleanText(categoryTitle), 'Shuffle de categoria não avançou para outra faixa.');
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
-    await page.waitForFunction(expected => cleanText(document.querySelector('#pwn')?.textContent || '') === cleanText(expected), categoryTitle, { timeout: 7000 });
+    await page.waitForFunction(expected => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g, ' ').trim() === String(expected || '').replace(/\\s+/g, ' ').trim(), categoryTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle), nextBeat: cleanText(categoryNextTitle) });
 
     // Verify the shared live-stage favorite store still supports removing a second favorite.
