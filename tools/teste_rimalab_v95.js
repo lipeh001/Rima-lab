@@ -13,5 +13,10 @@ ok(h.includes('setTimeout(()=>rej(new Error(\'tempo de recuperação excedido\')
 ok(h.includes("w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');"),'wWord no longer sets transient oversized font');
 ok(h.includes("if(e.classList.contains('rima-v95-word-content')){e.style.removeProperty('font-size');return;}"),'legacy fit observer does not resize actual words');
 ok(h.includes('touch-action:pan-y!important;pointer-events:auto!important'),'landscape list retains vertical touch scroll');
+ok(h.includes('delete ZWAIT[k];rej(new Error('tempo excedido'))}},8000);'),'native download bridge timeout bounded at 8 seconds');
+ok(h.includes('finish(reject,new Error(' + "'tempo excedido ao recuperar beat salvo'" + ')),6000);'),'native saved recovery bridge timeout bounded at 6 seconds');
+ok(!h.includes('rimalab-startup-unfreeze-v57')&&!h.includes('__rimaStartupUnfreeze'),'unused V57 marker removed');
+ok(!h.includes('__rimaWordRenderV78')&&!h.includes('rimalab-word-render-recovery-and-normal-timer-v78'),'unused V78 marker removed');
+ok(!h.includes('rimalab-hints-single-owner-v92'),'empty V92 style marker removed');
 ok(h.includes('const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br'),'detected downbeat is never rounded backwards by a full early beat');
 console.log('V95_TEST_OK: player, bounded queue recovery, stable word typography and landscape scrolling.');
