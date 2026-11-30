@@ -810,7 +810,7 @@ async function runPersona(browser, bot, globalCounters) {
     visual.push(stageVisual);
     await waitFor(page, () => {
       const t=String(document.querySelector('#cb')?.textContent||'').trim();
-      return t.length>3 && !/^\\d+$/.test(t) && t!=='🎧';
+      return t.length>3 && !/^(\d)+$/.test(t) && t!=='🎧';
     }, null, 'first-exercise-word-visible', 12000);
     const wordScale = await page.evaluate(async () => {
       const el=document.querySelector('#cb');const sizes=[];
