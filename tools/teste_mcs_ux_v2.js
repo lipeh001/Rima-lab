@@ -122,15 +122,15 @@ const fixtureBootstrap = [
   'key:function(i){return Array.from(store.keys())[i]||null;},',
   'get length(){return store.size;}',
   '}});',
-  'window.__auditNative={downloads:[],localReads:[],mediaStates:[],searchCalls:[]};',
+  'window.__auditNative={downloads:[],localReads:[],mediaStates:[],searchCalls:[],failAudioKeys:[]};',
   'function makeWav(){const n=44100*120,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};s(0,"RIFF");v.setUint32(4,36+n*2,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,n*2,true);return b;}',
   'const audio=makeWav();',
   'const originalFetch=window.fetch.bind(window);',
-  'window.fetch=function(input,init){const url=typeof input==="string"?input:(input&&input.url)||"";if(url.indexOf("dl/")===0||url.indexOf("/dl/")>=0){window.__auditNative.localReads.push({url:url,at:performance.now()});return Promise.resolve(new Response(audio.slice(0),{status:200,headers:{"Content-Type":"audio/wav"}}));}if(navigator.onLine===false)return Promise.reject(new TypeError("offline fixture: request de rede bloqueada"));return originalFetch(input,init);};',
+  'window.fetch=function(input,init){const url=typeof input==="string"?input:(input&&input.url)||"";if(url.indexOf("dl/")===0||url.indexOf("/dl/")>=0){window.__auditNative.localReads.push({url:url,at:performance.now()});const m=url.match(/dl\\/([^/?]+)\\.mp3/),key=m?decodeURIComponent(m[1]):"";const broken=window.__auditNative.failAudioKeys.includes(key);return Promise.resolve(new Response(broken?new ArrayBuffer(64):audio.slice(0),{status:200,headers:{"Content-Type":"audio/wav"}}));}if(navigator.onLine===false)return Promise.reject(new TypeError("offline fixture: request de rede bloqueada"));return originalFetch(input,init);};',
   'window.RimaNative={',
   'chave:function(){return "rimalab-ux-v2-fixture-key";},',
   'buscar:function(style,url){window.__auditNative.searchCalls.push({style:style,url:url});setTimeout(function(){if(window.__jm)window.__jm(style,JSON.stringify({results:[]}));},0);},',
-  'baixar:function(key,source,permission){const started=performance.now();window.__auditNative.downloads.push({key:String(key),source:String(source||""),permission:permission,startedAt:started});setTimeout(function(){if(window.__dl)window.__dl(String(key),"ok",permission);const item=window.__auditNative.downloads[window.__auditNative.downloads.length-1];if(item&&item.key===String(key))item.completedAt=performance.now();},180);},',
+  'baixar:function(key,source,permission){const started=performance.now();window.__auditNative.downloads.push({key:String(key),source:String(source||""),permission:permission,startedAt:started});setTimeout(function(){if(window.__dl)window.__dl(String(key),window.__auditNative.failAudioKeys.includes(String(key))?"erro":"ok",permission);const item=window.__auditNative.downloads[window.__auditNative.downloads.length-1];if(item&&item.key===String(key))item.completedAt=performance.now();},180);},',
   'apagar:function(key){window.__auditNative.deleted=window.__auditNative.deleted||[];window.__auditNative.deleted.push(String(key));},',
   'lista:function(){return "[]";},',
   'mediaState:function(state,title,duration,current){window.__auditNative.mediaStates.push({state:state,title:title,duration:duration,current:current,at:performance.now()});},',
@@ -866,6 +866,8 @@ async function runPersona(browser, bot, globalCounters) {
     await page.waitForFunction(previous => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) !== norm(previous); }, favoritePlayerTitle, { timeout: 7000 });
     const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
     assertOk(favoriteTitles.some(t => normalizeTitle(t) === normalizeTitle(shuffledFavoriteTitle)) && normalizeTitle(shuffledFavoriteTitle) !== normalizeTitle(favoritePlayerTitle), 'Shuffle de Favoritos saiu da fila ou não avançou. Títulos: antes=' + favoritePlayerTitle + '; depois=' + shuffledFavoriteTitle + '; fila=' + JSON.stringify(favoriteTitles));
+    const shuffledFavoriteKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
+    assertOk([favoriteKey1, favoriteKey2].includes(shuffledFavoriteKey), 'Player de Favoritos escapou da fila salva: ' + shuffledFavoriteKey);
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
     await page.waitForFunction(expected => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) === norm(expected); }, favoritePlayerTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
@@ -876,6 +878,18 @@ async function runPersona(browser, bot, globalCounters) {
       await page.waitForFunction(e => document.querySelector('#pwrp')?.getAttribute('aria-label') === e, expected, { timeout: 5000 });
     }
     actions.push({ action: 'playlist:repeat-one-all-off', result: 'passed', states: repeatExpected });
+
+    // Inject one deterministic corrupt local file and verify the active Favorites queue
+    // skips it once, then continues with another saved favorite without waiting 35 seconds.
+    const failedFavoritePlay = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-play]').first();
+    await page.evaluate(key => window.__auditNative.failAudioKeys.push(String(key)), favoriteKey2);
+    await failedFavoritePlay.click({ timeout: 7000 });
+    await page.waitForFunction(key => !!window.ZS && String(window.ZS.key || '') !== String(key), favoriteKey2, { timeout: 12000 });
+    const recoveredFavoriteKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
+    assertOk([favoriteKey1, favoriteKey2].includes(recoveredFavoriteKey) && recoveredFavoriteKey !== favoriteKey2,
+      'Falha de áudio não avançou para outro beat favorito: ' + recoveredFavoriteKey);
+    assertOk(await page.locator('#pbar').isVisible(), 'Player desapareceu durante a recuperação de faixa favorita.');
+    actions.push({ action: 'playlist:failed-favorite-auto-skip', result: 'passed', failedKey: favoriteKey2, recoveredKey: recoveredFavoriteKey });
 
     await player.locator('#pwb').click({ timeout: 7000 }); await page.waitForTimeout(120);
     await player.locator('#pwb').click({ timeout: 7000 }); await page.waitForTimeout(120);
@@ -1146,6 +1160,7 @@ async function runPersona(browser, bot, globalCounters) {
       favoritesPlaylistStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-start')).length,
       categoryQueueStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-queue-start')).length,
       favoritesShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous')).length,
+      failedFavoriteAutoSkip: personas.filter(p => p.actions.some(a => a.action === 'playlist:failed-favorite-auto-skip')).length,
       repeatCycle: personas.filter(p => p.actions.some(a => a.action === 'playlist:repeat-one-all-off' && Array.isArray(a.states) && a.states.length === 3)).length,
       categoryPlaylistShuffleNextPrevious: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next-previous')).length,
       playerPlayPause: personas.filter(p => p.actions.some(a => a.action === 'player:play-pause')).length,
