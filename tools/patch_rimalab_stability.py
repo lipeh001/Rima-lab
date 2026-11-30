@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Consolidated Rima Lab runtime stability fixes: queue recovery, fast failure and stable typography."""
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1]).resolve()
+html_path = root / "app/src/main/assets/rima-lab.html"
+if not html_path.is_file():
+    raise SystemExit("RIMALAB_STABILITY_FAIL: HTML do app ausente")
+html = html_path.read_text(encoding="utf-8")
+
+def replace_once(old: str, new: str, label: str) -> None:
+    global html
+    count = html.count(old)
+    if count == 1:
+        html = html.replace(old, new, 1)
+    elif count == 0 and new in html:
+        return
+    else:
+        raise SystemExit(f"RIMALAB_STABILITY_FAIL: {label}: esperado 1 trecho, encontrado {count}")
+
+# V95 used an undefined variable here. zLocLoad receives the active track key as ck.
+replace_once(
+    "window.rimaV41AdvanceFailedTrack(key)",
+    "window.rimaV41AdvanceFailedTrack(ck)",
+    "chave da faixa que falhou"
+)
+
+# Refresh the Favorites queue from the real saved list before skipping a broken favorite.
+# This prevents stale/removed favorites from being played and keeps recovery in the playlist.
+old_queue = """ function advanceFailedTrack(key){
+  if(!queue||!queue.length)return false;
+  failedQueueKeys.add(String(key||''));
+  for(let step=1;step<=queue.length;step++){
+   const index=(qIndex+step)%queue.length,item=queue[index];
+   if(!item||failedQueueKeys.has(item.key))continue;
+   qIndex=index;playAt(index);return true;
+  }
+  return false;
+ }"""
+new_queue = """ function advanceFailedTrack(key){
+  const failedKey=String(key||'');
+  if(queueKind==='favorites'){
+   const saved=new Set(readFav());
+   queue=tracks().filter(t=>saved.has(t.key));
+  }else if(queueKind==='category'&&ZS&&ZS.s){
+   queue=tracks().filter(t=>t.cat===ZS.s);
+  }
+  if(!queue||!queue.length)return false;
+  failedQueueKeys.add(failedKey);
+  const failedIndex=queue.findIndex(t=>t.key===failedKey);
+  qIndex=failedIndex>=0?failedIndex:-1;
+  for(let step=1;step<=queue.length;step++){
+   const index=(qIndex+step+queue.length)%queue.length,item=queue[index];
+   if(!item||failedQueueKeys.has(item.key))continue;
+   qIndex=index;playAt(index);return true;
+  }
+  return false;
+ }"""
+replace_once(old_queue, new_queue, "recuperação limitada à fila ativa")
+
+# A failed download should not leave the user waiting on long network timeouts.
+replace_once(
+    "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),10000));",
+    "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),7500));",
+    "timeout do carregamento"
+)
+replace_once(
+    "rej(new Error('tempo excedido'))}},8000);ZWAIT[k]",
+    "rej(new Error('tempo excedido'))}},6000);ZWAIT[k]",
+    "timeout do download nativo"
+)
+replace_once(
+    "finish(reject,new Error('tempo excedido ao recuperar beat salvo')),6000);",
+    "finish(reject,new Error('tempo excedido ao recuperar beat salvo')),4000);",
+    "timeout da recuperação local"
+)
+
+# Stable text layout: glyphs must be inline so long words can wrap; disable per-glyph
+# transforms in this state to eliminate the one-frame grow/shrink effect.
+marker = "rimalab-stability-queue-and-word-layout"
+if marker not in html:
+    css = r'''<style id="rimalab-stability-queue-and-word-layout">
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content>.rima-challenge-copy{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+ text-wrap:balance!important;font-size:clamp(20px,5.5vh,46px)!important;
+ line-height:1.08!important;letter-spacing:-.035em!important;
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content>.rima-challenge-copy{
+ display:block!important;position:relative!important;flex:1 1 auto!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ max-height:3.25em!important;overflow:hidden!important;white-space:normal!important;
+ overflow-wrap:anywhere!important;word-break:break-word!important;text-wrap:balance!important;
+ font-size:inherit!important;line-height:1.08!important;letter-spacing:inherit!important;
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-curve-char{
+ display:inline!important;position:static!important;transform:none!important;animation:none!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+ vertical-align:baseline!important;
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-v79-word-token{
+ display:inline!important;position:static!important;max-width:100%!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+}
+@media(orientation:landscape) and (min-width:560px){
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content,
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content>.rima-v79-stage-copy,
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content>.rima-challenge-copy{
+  font-size:clamp(20px,5.5vh,28px)!important;line-height:1.08!important;
+  letter-spacing:-.035em!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+ }
+}
+</style>'''
+    if "</body>" not in html:
+        raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente")
+    html = html.replace("</body>", css + "\n</body>", 1)
+
+html_path.write_text(html, encoding="utf-8")
+print("RIMALAB_STABILITY_OK: auto-skip com a chave correta e somente na fila ativa; timeouts reduzidos; texto longo com quebra real e escala estável.")
