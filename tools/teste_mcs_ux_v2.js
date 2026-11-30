@@ -816,8 +816,8 @@ async function runPersona(browser, bot, globalCounters) {
     const stageVisual = await inspectVisual(page, 'live-stage-before-rotation');
     visual.push(stageVisual);
     await waitFor(page, () => {
-      const t=String(document.querySelector('#cb')?.textContent||'').trim();
-      return t.length>3 && !/^(\d)+$/.test(t) && t!=='🎧';
+      const el=document.querySelector('#cb'),t=String(el?.textContent||'').trim();
+      return !!el && el.classList.contains('rima-v95-word-content') && t.length>0;
     }, null, 'first-exercise-word-visible', 12000);
     const wordScale = await page.evaluate(async () => {
       const el=document.querySelector('#cb');const sizes=[];
