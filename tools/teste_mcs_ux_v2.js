@@ -44,6 +44,16 @@ function rnd() {
 function cleanText(v) {
   return String(v || '').replace(/\s+/g, ' ').trim();
 }
+function normalizeTitle(v) {
+  return String(v || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+}
+function visualFailure(message, snapshot) {
+  const error = new Error('APP_DEFECT:VISUAL: ' + message);
+  error.auditCategory = 'visual';
+  error.visualSnapshot = snapshot || null;
+  error.visualDefects = [message];
+  return error;
+}
 function safeName(v) {
   return String(v || 'persona').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
 }
@@ -158,6 +168,11 @@ async function inspectVisual(page, label) {
     const catalogRowsOutsideViewport = catalogRows.map(rect).filter(r => r && (r.x < -1 || r.right > innerWidth + 1));
     const catalogRowsTooNarrow = catalogRows.map(rect).filter(r => r && r.width < Math.min(280, innerWidth - 16));
     const word = stage && stage.querySelector('#cb');
+    const hints = stage && stage.querySelector('#rm');
+    const hintsStyle = hints ? getComputedStyle(hints) : null;
+    const hintChildren = hints ? Array.from(hints.children) : [];
+    const hintChildRects = hintChildren.map(rect);
+    const hintVisible = visible(hints);
     const playerTitle = player && player.querySelector('#pwn');
     const titleStyle = playerTitle ? getComputedStyle(playerTitle) : null;
     const nav = document.querySelector('nav');
@@ -175,6 +190,13 @@ async function inspectVisual(page, label) {
       horizontalOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
       stage: stageRect,
       word: wordRect,
+      hints: hints ? rect(hints) : null,
+      hintsVisible: hintVisible,
+      hintChildCount: hintChildren.length,
+      hintChildRects: hintChildRects,
+      hintDisplay: hintsStyle ? hintsStyle.display : '',
+      hintVisibility: hintsStyle ? hintsStyle.visibility : '',
+      hintOpacity: hintsStyle ? hintsStyle.opacity : '',
       player: playerRect,
       nav: navRect,
       playerVisible: playerVisible,
@@ -195,23 +217,24 @@ async function inspectVisual(page, label) {
       visibleButtons: Array.from(document.querySelectorAll('button')).filter(visible).length
     };
   }, label);
-  assertOk(result.horizontalOverflow <= 2, label + ': página com overflow horizontal de ' + result.horizontalOverflow + 'px');
-  if (result.stage) {
-    assertOk(result.stage.width >= 180 && result.stage.height >= 120, label + ': palco com dimensões insuficientes');
-    assertOk(result.stage.x >= -1 && result.stage.right <= result.viewport.width + 2, label + ': palco cortado horizontalmente');
-  }
-  if (result.word) assertOk(!result.wordOverflow, label + ': palavra principal transbordando sua área.');
+  const defects = [];
+  if (result.horizontalOverflow > 2) defects.push('overflow horizontal de ' + result.horizontalOverflow + 'px');
+  if (result.stage && (result.stage.width < 180 || result.stage.height < 120)) defects.push('palco com dimensões insuficientes');
+  if (result.stage && (result.stage.x < -1 || result.stage.right > result.viewport.width + 2)) defects.push('palco cortado horizontalmente');
+  if (result.word && result.wordOverflow) defects.push('palavra principal transbordando sua área');
   if (result.playerVisible) {
-    assertOk(result.player.width >= Math.min(250, result.viewport.width - 16), label + ': player estreito demais');
-    assertOk(result.player.x >= -1 && result.player.right <= result.viewport.width + 2, label + ': player fora da viewport');
-    assertOk(result.playerControlsOutsideViewport.length === 0, label + ': controles do player fora da viewport');
-    assertOk(result.playerControlOverlaps.length === 0, label + ': controles do player sobrepostos');
-    assertOk(!result.stagePlayerOverlap, label + ': player está sobrepondo a área do palco.');
-    assertOk(!result.playerNavOverlap, label + ': player está sobrepondo a navegação inferior.');
+    if (result.player.width < Math.min(250, result.viewport.width - 16)) defects.push('player estreito demais');
+    if (result.player.x < -1 || result.player.right > result.viewport.width + 2) defects.push('player fora da viewport');
+    if (result.playerControlsOutsideViewport.length) defects.push('controles do player fora da viewport');
+    if (result.playerControlOverlaps.length) defects.push('controles do player sobrepostos');
+    if (result.stagePlayerOverlap) defects.push('player sobrepondo a área do palco');
+    if (result.playerNavOverlap) defects.push('player sobrepondo a navegação inferior');
   }
-  assertOk(result.favoriteRowsOutsideViewport.length === 0, label + ': linhas de Favoritos cortadas');
-  assertOk(result.catalogRowsOutsideViewport.length === 0, label + ': linhas do catálogo cortadas horizontalmente.');
-  assertOk(result.catalogRowsTooNarrow.length === 0, label + ': cartões do catálogo estreitos demais para leitura.');
+  if (result.favoriteRowsOutsideViewport.length) defects.push('linhas de Favoritos cortadas');
+  if (result.catalogRowsOutsideViewport.length) defects.push('linhas do catálogo cortadas horizontalmente');
+  if (result.catalogRowsTooNarrow.length) defects.push('cartões do catálogo estreitos demais para leitura');
+  result.visualDefects = defects;
+  if (defects.length) throw visualFailure(label + ': ' + defects.join('; '), result);
   return result;
 }
 async function capture(page, bot, suffix, result) {
@@ -571,8 +594,20 @@ async function runPersona(browser, bot, globalCounters) {
     }, null, { timeout: 5000 });
     const hintContent = cleanText(await page.locator('#rm').innerText().catch(() => ''));
     assertOk(hintContent.length > 0, 'Dicas: a chave ligou, mas nenhum conteúdo de rima foi exibido.');
-    assertOk(await page.locator('#rm').isVisible(), 'Dicas: área de conteúdo não ficou visível.');
-    actions.push({ action: 'hints:enable', result: 'enabled', content: hintContent.slice(0, 120) });
+    const hintSnapshot = await page.evaluate(() => {
+      const box = document.querySelector('#rm'), stage = document.querySelector('#stg');
+      const rect = element => { if (!element) return null; const r=element.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}; };
+      const style = box ? getComputedStyle(box) : null;
+      const children = box ? Array.from(box.children) : [];
+      return {label:'rhyme-hints-visible',viewport:{width:innerWidth,height:innerHeight},stage:rect(stage),hints:rect(box),display:style?.display||'',visibility:style?.visibility||'',opacity:style?.opacity||'',flex:style?.flex||'',childCount:children.length,childRects:children.map(rect),text:String(box?.textContent||'').trim()};
+    });
+    visual.push(hintSnapshot);
+    const hintsActuallyVisible = await page.locator('#rm').isVisible();
+    if (!hintsActuallyVisible || !hintSnapshot.hints || hintSnapshot.hints.height < 14 || !hintSnapshot.childRects.some(r => r && r.width > 2 && r.height > 2)) {
+      throw visualFailure('Dicas com conteúdo gerado, mas a área/chips não estão visíveis ou foram comprimidos. Diagnóstico: ' + JSON.stringify(hintSnapshot), hintSnapshot);
+    }
+    actions.push({ action: 'hints:enable', result: 'enabled', content: hintContent.slice(0, 120), geometry: hintSnapshot });
+    await capture(page, bot, 'hints', persona);
     await hintButton.click({ timeout: 7000 });
     await page.waitForFunction(() => {
       const b = document.querySelector('#rmt');
@@ -629,11 +664,11 @@ async function runPersona(browser, bot, globalCounters) {
     await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
     const favNext = page.locator('#pbar .pw-controls button[aria-label="Próximo beat"]');
     await favNext.click({ timeout: 7000 });
-    await page.waitForFunction(previous => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g,' ').trim() !== String(previous || '').replace(/\\s+/g,' ').trim(), favoritePlayerTitle, { timeout: 7000 });
+    await page.waitForFunction(previous => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) !== norm(previous); }, favoritePlayerTitle, { timeout: 7000 });
     const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
-    assertOk(favoriteTitles.some(t => cleanText(t) === cleanText(shuffledFavoriteTitle)) && cleanText(shuffledFavoriteTitle) !== cleanText(favoritePlayerTitle), 'Shuffle de Favoritos saiu da fila ou não avançou.');
+    assertOk(favoriteTitles.some(t => normalizeTitle(t) === normalizeTitle(shuffledFavoriteTitle)) && normalizeTitle(shuffledFavoriteTitle) !== normalizeTitle(favoritePlayerTitle), 'Shuffle de Favoritos saiu da fila ou não avançou. Títulos: antes=' + favoritePlayerTitle + '; depois=' + shuffledFavoriteTitle + '; fila=' + JSON.stringify(favoriteTitles));
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
-    await page.waitForFunction(expected => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g, ' ').trim() === String(expected || '').replace(/\\s+/g, ' ').trim(), favoritePlayerTitle, { timeout: 7000 });
+    await page.waitForFunction(expected => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) === norm(expected); }, favoritePlayerTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
 
     const repeatExpected = ['Repetindo este beat','Repetindo a lista','Seguir a fila'];
@@ -670,11 +705,11 @@ async function runPersona(browser, bot, globalCounters) {
     await categoryShuffle.click({ timeout: 7000 });
     await page.waitForFunction(() => document.querySelector('#pwsh')?.classList.contains('on'), null, { timeout: 4000 });
     await favNext.click({ timeout: 7000 });
-    await page.waitForFunction(previous => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g,' ').trim() !== String(previous || '').replace(/\\s+/g,' ').trim(), categoryTitle, { timeout: 7000 });
+    await page.waitForFunction(previous => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) !== norm(previous); }, categoryTitle, { timeout: 7000 });
     const categoryNextTitle = await page.locator('#pwn').innerText();
-    assertOk(cleanText(categoryNextTitle) !== cleanText(categoryTitle), 'Shuffle de categoria não avançou para outra faixa.');
+    assertOk(normalizeTitle(categoryNextTitle) !== normalizeTitle(categoryTitle), 'Shuffle de categoria não avançou para outra faixa. Antes=' + categoryTitle + '; depois=' + categoryNextTitle);
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
-    await page.waitForFunction(expected => String(document.querySelector('#pwn')?.textContent || '').replace(/\\s+/g, ' ').trim() === String(expected || '').replace(/\\s+/g, ' ').trim(), categoryTitle, { timeout: 7000 });
+    await page.waitForFunction(expected => { const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); return norm(document.querySelector('#pwn')?.textContent) === norm(expected); }, categoryTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle), nextBeat: cleanText(categoryNextTitle) });
 
     // Verify the shared live-stage favorite store still supports removing a second favorite.
@@ -795,7 +830,11 @@ async function runPersona(browser, bot, globalCounters) {
     persona.ok = false;
     persona.failure = String(error && error.message || error);
     persona.failureDetails = message.slice(0, 5000);
-    if (persona.failure.startsWith('SIMULATOR_FIXTURE:')) {
+    if (error && error.auditCategory === 'visual') {
+      persona.failureType = 'visual-defect';
+      if (Array.isArray(error.visualDefects)) visualDefects.push(...error.visualDefects);
+      if (error.visualSnapshot) visual.push(error.visualSnapshot);
+    } else if (persona.failure.startsWith('SIMULATOR_FIXTURE:')) {
       persona.failureType = 'simulator-fixture'; simulatorFailures.push(persona.failure);
     } else if (persona.failure.startsWith('APP_DEFECT:')) {
       persona.failureType = 'app-defect'; appFailures.push(persona.failure);
