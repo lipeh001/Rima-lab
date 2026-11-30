@@ -153,7 +153,7 @@ const shim=String.raw`<script>(()=> {
   }
  } finally {await browser.close();}
  console.log('50 MC SIMULATION RESULTS seed='+seed+' : '+JSON.stringify(results));
- if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 30 personas.'});
+ if(results.length!==50)errors.push({run:'coverage',message:'Não foram concluídas as 50 personas.'});
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
  console.log('50/50 seeded-random persona sessions completed: selection, favorites, stage entry, live category changes, orientation transitions, and navigation passed without uncaught page errors.');
 })().catch(e=>{console.error('50 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
