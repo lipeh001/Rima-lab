@@ -19,7 +19,7 @@ for id in remove_ids:
  if n!=1:raise SystemExit(f'V91_FAIL: expected one block {id}, found {n}')
 # Redirect the legacy list-resize helper to the unified owner so it cannot
 # reapply V86 sizing after a viewport change.
-fm=re.search(r'function fixLandscapeList\\(\\)[\\s\\S]*?\\n\\}',h)
+fm=re.search(r'function fixLandscapeList\(\)[\s\S]*?\n\}',h)
 if not fm: raise SystemExit('V91_FAIL: fixLandscapeList legacy helper ausente')
 if 'rima-live-landscape' not in fm.group(0): raise SystemExit('V91_FAIL: helper inesperado; abortando')
 h=h[:fm.start()]+'function fixLandscapeList(){if(window.rimaV91RefreshLiveLandscape)window.rimaV91RefreshLiveLandscape();}'+h[fm.end():]
@@ -101,6 +101,6 @@ script=r'''<script id="rimalab-unified-live-landscape-v91-runtime">
  schedule();setTimeout(schedule,180);setTimeout(schedule,650);window.rimaV91RefreshLiveLandscape=schedule;
 })();
 </script>''';
-h=h.replace('</body>',css+'\\n'+script+'\\n</body>',1)
+h=h.replace('</body>',css+'\n'+script+'\n</body>',1)
 hp.write_text(h,encoding='utf-8')
 print('V91_OK: removed conflicting landscape V84/V86-V90 layout runtimes; installed unified landscape owner')
