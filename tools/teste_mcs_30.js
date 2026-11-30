@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path'),{chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||'.');
 const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
 const errors=[],results=[];
-const shim=String.raw\`<script>(()=> {
+const shim=String.raw`<script>(()=> {
  const store=new Map();
  Object.defineProperty(window,'localStorage',{configurable:true,value:{
   getItem:k=>store.has(String(k))?store.get(String(k)):null,
@@ -51,7 +51,7 @@ const shim=String.raw\`<script>(()=> {
    if(window.__jm)window.__jm(style,JSON.stringify({results:fixtures(style)}));
   },0)
  };
-})();</script>\`;
+})();</script>`;
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
