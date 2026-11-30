@@ -117,7 +117,7 @@ const shim=String.raw`<script>(()=> {
    await click('#lv .bk');
    await page.waitForFunction(()=>document.querySelector('#lv').hidden,null,{timeout:10000});
    if(bot%2===0){
-    await click('#train-step-2 .back');
+    await click('#train-step-2 .bk');
     await page.waitForTimeout(100);
     await click('#train-step-1 .go');
     await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
