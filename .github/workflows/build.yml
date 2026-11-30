@@ -597,6 +597,7 @@ jobs:
             out/signature-verification.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: false # APK compilation deferred until user authorization
         with:
           name: RimaLab-release-unsigned
           path: out/RimaLab-release-unsigned.apk
