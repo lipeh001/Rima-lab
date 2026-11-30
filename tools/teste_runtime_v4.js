@@ -31,7 +31,7 @@ const checks=[
  ['calibrador aceita ajuste manual até 300ms e persiste o valor',h.includes('max="300"')&&h.includes('LATSET=true')&&h.includes('ctx.baseLatency')],
  ['botão voltar centralizado em todas as seções',h.includes('rima-back-center-v2')&&h.includes('justify-content:center')&&h.includes('margin-left:0!important')],
  ['botão Voltar permanece no canto esquerdo com texto centralizado',h.includes('rima-back-center-v2')&&h.includes('margin-left:0!important')&&h.includes('text-align:center!important')],
- ['selo do player mostra um único R ampliado',h.includes('<span>RL</span><i></i><i></i><i></i>')&&h.includes('font-size:17px!important')],
+ ['selo do player mostra somente a letra R ampliada, sem L duplicado',h.includes('<span>R</span><i></i><i></i><i></i>')&&!h.includes('<span>RL</span><i></i><i></i><i></i>')&&h.includes('font-size:24px!important')],
  ['calibrador mede a latência do pipeline sem pedir microfone',h.includes('ctx.baseLatency')&&h.includes('for(let i=0;i<9;i++)')&&!h.includes('getUserMedia')],
  ['calibrador usa leituras estáveis do aparelho',h.includes('values.sort((a,b)=>a-b)')&&h.includes('Math.min(300,Math.round(measured))')],
  ['palco usa relógio interpolado do áudio entre amostras do WebView',h.includes('let zClockP=0,zClockT=0,zClockR=1')&&h.includes('const estimate=zClockT+(p-zClockP)*zClockR')&&h.includes('zClockP=0;zClockT=0;')],
