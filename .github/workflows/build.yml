@@ -473,6 +473,13 @@ jobs:
         run: |
           node tools/teste_visual_v86.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir palco horizontal, palavra e restaurar modo retrato V87 (3.6.5)
+        run: python3 tools/patch_visual_v87.py "$BUILD_DIR"
+      - name: Validar palco V87 e retorno ao retrato
+        shell: bash
+        run: |
+          node tools/teste_visual_v87.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.4 após patch V86
         shell: bash
         run: |
@@ -490,13 +497,6 @@ jobs:
               raise SystemExit(f"VERSAO_INVALIDA: esperado 3.6.5/code107, recebido {name}/code{code}.")
           print("VERSÃO VALIDADA: 3.6.5 / versionCode 107")
           PY
-      - name: Corrigir palco horizontal, palavra e restaurar modo retrato V87 (3.6.5)
-        run: python3 tools/patch_visual_v87.py "$BUILD_DIR"
-      - name: Validar palco V87 e retorno ao retrato
-        shell: bash
-        run: |
-          node tools/teste_visual_v87.js "$BUILD_DIR"
-          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         shell: bash
         run: |
