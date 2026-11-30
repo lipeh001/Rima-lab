@@ -78,19 +78,11 @@ elif current_pulse_timer in html or pulse_retrigger in html:
 else:
     raise SystemExit('V12_FAIL: nenhum mecanismo conhecido de disparo do pulso de palco')
 
-# Replace the old scaleX/nowrap fit script that lost to CSS !important rules.
+# Keep the responsive word-fit behavior whether the incoming HTML contains
+# the older V9 block or no prior fit script at all.
 start_tag = '<style id="rima-word-fit-v9">'
 start = html.find(start_tag)
-if start < 0:
-    if 'rima-word-fit-v12' not in html:
-        raise SystemExit('V12_FAIL: bloco antigo de ajuste de palavra não encontrado')
-else:
-    script_start = html.find('<script id="rima-word-fit-script-v9">', start)
-    end = html.find('</script>', script_start)
-    if script_start < 0 or end < 0:
-        raise SystemExit('V12_FAIL: fim do script de ajuste de palavra não encontrado')
-    end += len('</script>')
-    fit_block = r'''<style id="rima-word-fit-v12">
+fit_block = r'''<style id="rima-word-fit-v12">
 #stg.stage #cb{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin:12px auto!important;padding:8px 6px!important;text-align:center!important;color:#edc34d!important;text-shadow:0 0 18px rgba(237,195,77,.16)!important;letter-spacing:-.045em!important;line-height:1.04!important;white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;hyphens:none!important;transform:none!important;animation:none!important;transition:none!important;filter:none!important;will-change:auto!important}
 #stg.stage.hit #cb{color:#edc34d!important;transform:none!important;animation:none!important;filter:none!important}
 </style>
@@ -128,7 +120,19 @@ else:
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 </script>'''
-    html = html[:start] + fit_block + html[end:]
+if 'id="rima-word-fit-v12"' not in html:
+    if start >= 0:
+        script_start = html.find('<script id="rima-word-fit-script-v9">', start)
+        end = html.find('</script>', script_start)
+        if script_start < 0 or end < 0:
+            raise SystemExit('V12_FAIL: fim do script de ajuste de palavra não encontrado')
+        end += len('</script>')
+        html = html[:start] + fit_block + html[end:]
+    else:
+        head_end = html.lower().find('</head>')
+        if head_end < 0:
+            raise SystemExit('V12_FAIL: </head> não encontrado para inserir ajuste responsivo de palavra')
+        html = html[:head_end] + fit_block + '\n' + html[head_end:]
 
 # Final style override: stable gold type and a diffuse gold beat pulse around the stage.
 visual_css = r'''<style id="rimalab-visual-v12">
