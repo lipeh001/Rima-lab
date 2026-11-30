@@ -789,7 +789,7 @@ async function runPersona(browser, bot, globalCounters) {
     coverage: {
       trainingModeSelection: personas.filter(p => p.actions.some(a => a.action === 'training:select-mode')).length,
       catalogCategorySelection: personas.filter(p => p.actions.some(a => a.action === 'catalog:select-category')).length,
-      licensedBeatSelection: personas.filter(p => p.actions.some(a => a.action === 'catalog:select-beat-1') && a.action === 'catalog:select-beat-2').length,
+      licensedBeatSelection: personas.filter(p => p.actions.some(a => a.action === 'catalog:select-beat-1') && p.actions.some(a => a.action === 'catalog:select-beat-2')).length,
       twoFavoritesAdded: personas.filter(p => p.actions.some(a => a.action === 'favorites:add-first') && p.actions.some(a => a.action === 'favorites:add-second')).length,
       favoritesRemoveAndReAdd: personas.filter(p => p.actions.some(a => a.action === 'favorites:remove-from-playlist') && p.actions.some(a => a.action === 'favorites:re-add-to-queue')).length,
       favoritesListOpen: personas.filter(p => p.actions.some(a => a.action === 'favorites:open-list')).length,
