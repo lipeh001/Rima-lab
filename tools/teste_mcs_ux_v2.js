@@ -68,7 +68,8 @@ async function waitFor(page, fn, arg, label, timeout) {
   return label || 'condition';
 }
 function makeWave() {
-  const samples = 44100;
+  // Keep the fixture long enough for the app's two-beat pre-roll and player seeks.
+  const samples = 44100 * 20;
   const buffer = new ArrayBuffer(44 + samples * 2);
   const view = new DataView(buffer);
   const str = (offset, value) => {
@@ -105,7 +106,7 @@ const fixtureBootstrap = [
   'get length(){return store.size;}',
   '}});',
   'window.__auditNative={downloads:[],localReads:[],mediaStates:[],searchCalls:[]};',
-  'function makeWav(){const n=44100,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};s(0,"RIFF");v.setUint32(4,36+n*2,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,n*2,true);return b;}',
+  'function makeWav(){const n=44100*20,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};s(0,"RIFF");v.setUint32(4,36+n*2,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,44100,true);v.setUint32(28,88200,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,n*2,true);return b;}',
   'const audio=makeWav();',
   'const originalFetch=window.fetch.bind(window);',
   'window.fetch=function(input,init){const url=typeof input==="string"?input:(input&&input.url)||"";if(url.indexOf("dl/")===0||url.indexOf("/dl/")>=0){window.__auditNative.localReads.push({url:url,at:performance.now()});return Promise.resolve(new Response(audio.slice(0),{status:200,headers:{"Content-Type":"audio/wav"}}));}if(navigator.onLine===false)return Promise.reject(new TypeError("offline fixture: request de rede bloqueada"));return originalFetch(input,init);};',
@@ -326,6 +327,8 @@ async function runPersona(browser, bot, globalCounters) {
   const page = await context.newPage();
   const errors = [];
   const visualDefects = [];
+  const simulatorFailures = [];
+  const appFailures = [];
   const actions = [];
   const screenshots = [];
   const visual = [];
@@ -342,6 +345,8 @@ async function runPersona(browser, bot, globalCounters) {
     metrics: metrics,
     errors: errors,
     visualDefects: visualDefects,
+    simulatorFailures: simulatorFailures,
+    appFailures: appFailures,
     ok: false
   };
   page.on('pageerror', error => errors.push({ type: 'pageerror', message: String(error) }));
@@ -523,12 +528,46 @@ async function runPersona(browser, bot, globalCounters) {
     if (await bpmInput.count()) assertOk(await bpmInput.isDisabled(), 'BPM: controle manual não foi bloqueado para beat externo.');
     actions.push({ action: 'bpm:real-audio-read-only-policy', result: 'passed', label: bpmLabel });
 
+    // The word/hints are generated only when the beat's pre-roll reaches the first word.
+    // The fixture is 20s long so playback does not end before that transition.
+    await page.waitForFunction(() => {
+      const word = document.querySelector('#lv #stg #cb');
+      const text = String(word && word.textContent || '').replace(/\\s+/g, ' ').trim();
+      const hints = window.__rimaExerciseHintsV76;
+      return !!word && text.length > 0 && text !== '...' && text !== '🎧' &&
+        Array.isArray(hints) && hints.length > 0;
+    }, null, { timeout: 12000 }).catch(async error => {
+      const diagnostic = await page.evaluate(() => {
+        const word = document.querySelector('#lv #stg #cb');
+        const status = document.querySelector('#lv #stg #cs');
+        const hints = window.__rimaExerciseHintsV76;
+        const state = typeof ZS !== 'undefined' ? ZS : {};
+        return {
+          word: String(word && word.textContent || '').trim(),
+          status: String(status && status.textContent || '').trim(),
+          hints: Array.isArray(hints) ? hints.slice(0, 5) : null,
+          wordGenerationError: window.__rimaWordGenerationError || null,
+          wordHintError: window.__rimaWordHintError || null,
+          loadingAudio: !!state.loadingAudio,
+          gridPending: !!state.dp,
+          playing: typeof zPL !== 'undefined' ? !!zPL : null,
+          duration: state.dt || null,
+          bpm: state.bpm || null,
+          localReads: window.__auditNative && window.__auditNative.localReads ? window.__auditNative.localReads.length : 0,
+          mediaStates: window.__auditNative && window.__auditNative.mediaStates ? window.__auditNative.mediaStates.slice(-3) : []
+        };
+      });
+      const prefix = diagnostic.wordGenerationError || diagnostic.wordHintError ? 'APP_DEFECT:' : 'SIMULATOR_FIXTURE:';
+      throw new Error(prefix + ' stage did not generate word/hints before the assertion. Diagnostic: ' + JSON.stringify(diagnostic) + '; ' + String(error && error.message || error));
+    });
+    actions.push({ action: 'stage:word-generated-for-hints', result: 'ready' });
     const hintButton = page.locator('#rmt').first();
     await hintButton.waitFor({ state: 'visible', timeout: 7000 });
     await hintButton.click({ timeout: 7000 });
     await page.waitForFunction(() => {
-      const b = document.querySelector('#rmt');
-      return !!b && /ligada/i.test(b.textContent) && b.classList.contains('on');
+      const b = document.querySelector('#rmt'), box = document.querySelector('#rm');
+      return !!b && /ligada/i.test(b.textContent) && b.classList.contains('on') &&
+        !!box && box.children.length > 0 && String(box.textContent || '').trim().length > 0;
     }, null, { timeout: 5000 });
     const hintContent = cleanText(await page.locator('#rm').innerText().catch(() => ''));
     assertOk(hintContent.length > 0, 'Dicas: a chave ligou, mas nenhum conteúdo de rima foi exibido.');
@@ -756,6 +795,13 @@ async function runPersona(browser, bot, globalCounters) {
     persona.ok = false;
     persona.failure = String(error && error.message || error);
     persona.failureDetails = message.slice(0, 5000);
+    if (persona.failure.startsWith('SIMULATOR_FIXTURE:')) {
+      persona.failureType = 'simulator-fixture'; simulatorFailures.push(persona.failure);
+    } else if (persona.failure.startsWith('APP_DEFECT:')) {
+      persona.failureType = 'app-defect'; appFailures.push(persona.failure);
+    } else {
+      persona.failureType = 'assertion-or-test';
+    }
     globalCounters.failed += 1;
     try {
       await page.screenshot({
@@ -804,6 +850,8 @@ async function runPersona(browser, bot, globalCounters) {
     failed: personas.filter(p => !p.ok).length,
     totalActions: counters.actions,
     totalScreenshots: counters.screenshots,
+    simulatorFailureCount: personas.reduce((n, p) => n + (p.simulatorFailures ? p.simulatorFailures.length : 0), 0),
+    appFailureCount: personas.reduce((n, p) => n + (p.appFailures ? p.appFailures.length : 0), 0),
     categoriesCovered: Array.from(new Set(personas.map(p => p.category))),
     modesCovered: Array.from(new Set(personas.map(p => p.mode))),
     coverage: {
