@@ -168,7 +168,7 @@ async function inspectVisual(page, label) {
       word: wordRect,
       player: playerRect,
       playerVisible: playerVisible,
-      playerTitle: playerTitle ? cleanText(playerTitle.textContent) : '',
+      playerTitle: playerTitle ? String(playerTitle.textContent || '').replace(/\\s+/g, ' ').trim() : '',
       playerTitleClipped: !!(playerTitle && playerTitle.scrollWidth > playerTitle.clientWidth + 2),
       playerTitleTextOverflow: titleStyle ? titleStyle.textOverflow : '',
       playerControls: controls.length,
@@ -215,7 +215,7 @@ async function selectTrack(page, rootSelector, index, actions, label) {
   await button.click({ timeout: 8000 });
   await page.waitForFunction((expected) => {
     const titleNode = document.querySelector('#pwn');
-    return !!titleNode && cleanText(titleNode.textContent).indexOf(expected) >= 0;
+    return !!titleNode && String(titleNode.textContent || '').replace(/\\s+/g, ' ').trim().indexOf(expected) >= 0;
   }, title, { timeout: 10000 });
   actions.push({ action: label, result: 'selected', beat: title });
   return { row: row, title: title };
@@ -326,10 +326,16 @@ async function runPersona(browser, bot, globalCounters) {
     assertOk(rowCount >= 3, 'Catálogo ' + category + ': menos de três beats disponíveis.');
 
     // 2) Favorite behavior: add two independent beats and verify the persisted keys.
-    const first = await selectTrack(page, '#bp', 0, actions, 'catalog:select-beat-1');
+    const downloadableRows = await page.locator('#bp .bsl .bi').evaluateAll(rows =>
+      rows.map((row, index) => ({ index, button: row.querySelector('.dlb') }))
+        .filter(item => item.button && !item.button.disabled)
+        .map(item => item.index)
+    );
+    assertOk(downloadableRows.length >= 2, 'Catálogo ' + category + ': não há dois beats com permissão de download para testar playlist offline.');
+    const first = await selectTrack(page, '#bp', downloadableRows[0], actions, 'catalog:select-beat-1');
     const favoriteKey1 = await addFavorite(page, first.row, actions, 'favorites:add-first');
     persona.selectedBeats.push(first.title);
-    const second = await selectTrack(page, '#bp', 1, actions, 'catalog:select-beat-2');
+    const second = await selectTrack(page, '#bp', downloadableRows[1], actions, 'catalog:select-beat-2');
     const favoriteKey2 = await addFavorite(page, second.row, actions, 'favorites:add-second');
     persona.selectedBeats.push(second.title);
     assertOk(favoriteKey1 !== favoriteKey2, 'Favoritos: dois beats diferentes receberam a mesma chave.');
@@ -338,11 +344,8 @@ async function runPersona(browser, bot, globalCounters) {
     }, null, 'two-favorites-saved', 6000);
 
     // 3) Offline saving: exercise the category row and require busy -> saved feedback.
-    const dlIndex = await page.locator('#bp .bsl .bi').evaluateAll(rows => rows.findIndex(row => {
-      const button = row.querySelector('.dlb');
-      return !!button && !button.disabled && button.classList.contains('') === false;
-    }));
-    assertOk(dlIndex >= 0, 'Download: nenhum beat licenciado habilitado apareceu no catálogo.');
+    const dlIndex = downloadableRows[0];
+    assertOk(Number.isInteger(dlIndex) && dlIndex >= 0, 'Download: não há beat licenciado habilitado para baixar.');
     const dlRow = page.locator('#bp .bsl .bi').nth(dlIndex);
     const dlButton = dlRow.locator('.dlb').first();
     const dlLabel = await dlButton.getAttribute('aria-label');
@@ -400,13 +403,27 @@ async function runPersona(browser, bot, globalCounters) {
     await favNext.click({ timeout: 7000 });
     await page.waitForFunction((previous) => {
       const title = document.querySelector('#pwn');
-      return !!title && cleanText(title.textContent) !== cleanText(previous);
+      return !!title && String(title.textContent || '').replace(/\\s+/g, ' ').trim() !== String(previous || '').replace(/\\s+/g, ' ').trim();
     }, favoritePlayerTitle, { timeout: 7000 });
     const shuffledFavoriteTitle = await page.locator('#pwn').innerText();
     assertOk(favoriteTitles.some(t => cleanText(t) === cleanText(shuffledFavoriteTitle)), 'Aleatório nos Favoritos saiu da playlist salva.');
+    assertOk(cleanText(shuffledFavoriteTitle) !== cleanText(favoritePlayerTitle), 'Aleatório nos Favoritos não avançou para outra faixa da fila.');
     await page.locator('#pbar .pw-controls button[aria-label="Beat anterior"]').click({ timeout: 7000 });
     await page.waitForFunction((expected) => cleanText(document.querySelector('#pwn')?.textContent) === cleanText(expected), favoritePlayerTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:favorites-shuffle-next-previous', result: 'passed', nextBeat: cleanText(shuffledFavoriteTitle) });
+
+    const secondHeart = page.locator('#bp .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-heart]');
+    await secondHeart.waitFor({ state: 'visible', timeout: 6000 });
+    await secondHeart.click({ timeout: 6000 });
+    await checkFavoriteStore(page, favoriteKey2, false, 'favorites:remove-second');
+    await page.waitForFunction(() => document.querySelectorAll('#bp .rima-v43-fav-row').length === 1, null, { timeout: 6000 });
+    actions.push({ action: 'favorites:remove-from-playlist', result: 'removed', key: favoriteKey2 });
+    await click(page, '#bp .rima-v43-toggle', actions, 'favorites:close-after-remove');
+    const restoredSecondHeart = page.locator('#bp .bsl .bi [data-rima-fav="' + favoriteKey2 + '"]').first();
+    await restoredSecondHeart.waitFor({ state: 'visible', timeout: 6000 });
+    await restoredSecondHeart.click({ timeout: 6000 });
+    await checkFavoriteStore(page, favoriteKey2, true, 'favorites:re-add-second');
+    actions.push({ action: 'favorites:re-add-to-queue', result: 'restored', key: favoriteKey2 });
 
     const repeatButton = page.locator('#pwrp');
     const repeatExpected = ['Repetindo este beat', 'Repetindo a lista', 'Seguir a fila'];
@@ -449,7 +466,7 @@ async function runPersona(browser, bot, globalCounters) {
     await favNext.click({ timeout: 7000 });
     await page.waitForFunction((previous) => {
       const title = document.querySelector('#pwn');
-      return !!title && cleanText(title.textContent) !== cleanText(previous);
+      return !!title && String(title.textContent || '').replace(/\\s+/g, ' ').trim() !== String(previous || '').replace(/\\s+/g, ' ').trim();
     }, categoryTitle, { timeout: 7000 });
     actions.push({ action: 'playlist:category-shuffle-next', result: 'passed', previousBeat: cleanText(categoryTitle) });
 
@@ -519,7 +536,8 @@ async function runPersona(browser, bot, globalCounters) {
     await page.waitForTimeout(100);
 
     // 9) Offline playback: a downloaded favorite must read the local file with network disabled.
-    const offlinePlay = page.locator('#bq .bsl .bi .mc').first();
+    const offlinePlay = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey1 + '"] [data-v43-play]').first();
+    await offlinePlay.waitFor({ state: 'visible', timeout: 7000 });
     const localReadsBefore = await page.evaluate(() => window.__auditNative.localReads.length);
     await context.setOffline(true);
     await offlinePlay.click({ timeout: 7000 });
@@ -529,7 +547,15 @@ async function runPersona(browser, bot, globalCounters) {
     metrics.localReadsAfter = localReadsAfter;
     assertOk(localReadsAfter > localReadsBefore, 'Offline: o player não leu o arquivo local depois de salvar o beat.');
     await context.setOffline(false);
+    assertOk(localReadsAfter - localReadsBefore === 1, 'Offline: era esperada exatamente uma leitura do arquivo local por reprodução.');
     actions.push({ action: 'offline:play-saved-track-without-network', result: 'local-file-read', localReads: localReadsAfter - localReadsBefore });
+    const stageSecondHeart = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-heart]');
+    await stageSecondHeart.waitFor({ state: 'visible', timeout: 6000 });
+    await stageSecondHeart.click({ timeout: 6000 });
+    await checkFavoriteStore(page, favoriteKey2, false, 'favorites:remove-from-stage');
+    actions.push({ action: 'favorites:remove-from-live-stage', result: 'removed', key: favoriteKey2 });
+    await stageFavoriteToggle.click({ timeout: 7000 });
+    await page.waitForTimeout(100);
 
     // Stage Back must restore step 2 and its catalog, not a blank/hidden page.
     await click(page, '#lv .bk', actions, 'navigation:stage-back');
@@ -693,7 +719,7 @@ async function runPersona(browser, bot, globalCounters) {
       favoritesAddAndView: personas.filter(p => p.actions.some(a => a.action === 'favorites:open-list')).length,
       categoryAndFavoriteDownloads: personas.filter(p => p.actions.some(a => a.action === 'download:favorites-row')).length,
       offlinePlayback: personas.filter(p => p.actions.some(a => a.action === 'offline:play-saved-track-without-network')).length,
-      favoritesPlaylistShuffleRepeat: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous') && a.action === 'playlist:repeat-one-all-off').length,
+      favoritesPlaylistShuffleRepeat: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-shuffle-next-previous') && p.actions.some(a => a.action === 'playlist:repeat-one-all-off')).length,
       categoryPlaylistShuffle: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-shuffle-next')).length,
       playerControls: personas.filter(p => p.actions.some(a => a.action === 'player:play-pause-seek-forward-back')).length,
       bpmPolicy: personas.filter(p => p.actions.some(a => a.action === 'bpm:real-audio-read-only-policy')).length,
@@ -710,7 +736,7 @@ async function runPersona(browser, bot, globalCounters) {
   const gallery = [
     '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Rima Lab UX V2 - Screenshots</title>',
     '<style>body{font:14px system-ui;background:#111;color:#eee;margin:20px}h1{font-size:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{background:#222;padding:10px;border-radius:8px}.card img{width:100%;height:auto;display:block}.muted{color:#aaa}</style>',
-    '<h1>Rima Lab UX V2 — capturas das 50 personas</h1><p class="muted">Simulação Chromium; áudio e ponte nativa são fixtures.</p><div class="grid>',
+    '<h1>Rima Lab UX V2 — capturas das 50 personas</h1><p class="muted">Simulação Chromium; áudio e ponte nativa são fixtures.</p><div class="grid">',
     personas.flatMap(p => p.screenshots.map(file =>
       '<div class="card"><b>Bot ' + p.bot + ' · ' + file.replace(/^.*?-/, '') + '</b><img loading="lazy" src="' + file + '"><p class="muted">' +
       (p.ok ? 'PASS' : 'FAIL') + ' · ' + p.mode.replace(/</g, '&lt;') + ' · ' + p.category + '</p></div>'
