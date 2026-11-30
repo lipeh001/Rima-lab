@@ -66,7 +66,7 @@ once("let td=an.drop>0?g0+Math.round((an.drop-g0)/br)*br:-1;",
 
 # Never snap the detected downbeat backwards to an earlier grid beat. The previous
 # nearest-beat rule could start 3-2-1 before the first audible transient by up to 0.45 beat.
-once("if(sv)td=sv.p+Math.round((td-sv.p)/br)*br;else{const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br}",
+once("if(sv)td=sv.p+Math.round((td-sv.p)/br)*br;else{const q=td/br,k4=Math.round(q/4)*4,k1=Math.round(q),k=Math.abs(q-k4)<=.6?k4:k1;if(k>=1&&Math.abs(q-k)<=.45)td=k*br}",
      "if(sv){const q=(td-sv.p)/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=sv.p+k*br}else{const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br}",
      "saved beat phase must not snap countdown backwards")
 
