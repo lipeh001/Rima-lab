@@ -481,6 +481,13 @@ async function runPersona(browser, bot, globalCounters) {
     await page.waitForFunction(() => document.querySelectorAll('#bp .rima-v43-fav-row').length === 1, null, { timeout: 6000 });
     actions.push({ action: 'favorites:remove-from-playlist', result: 'removed', key: favoriteKey2 });
     await click(page, '#bp .rima-v43-toggle', actions, 'favorites:close-after-remove');
+    await waitFor(page, () => {
+      const toggle = document.querySelector('#bp .rima-v43-toggle');
+      const favoriteView = document.querySelector('#bp>.rima-v43-favlist');
+      const catalog = document.querySelector('#bp>.bsl:not(.rima-v43-favlist)');
+      return !!toggle && toggle.getAttribute('aria-pressed') === 'false' && !favoriteView &&
+        !!catalog && !catalog.hidden;
+    }, null, 'favorites-toggle-closed-and-catalog-visible', 6000);
     const restoredSecondHeart = page.locator('#bp .bsl .bi [data-rima-fav="' + favoriteKey2 + '"]').first();
     await restoredSecondHeart.waitFor({ state: 'visible', timeout: 6000 });
     await restoredSecondHeart.click({ timeout: 6000 });

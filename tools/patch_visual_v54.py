@@ -46,6 +46,12 @@ for old,new in [
 ]:
  if old not in js: raise SystemExit('V54_FAIL: seletor V43 ausente: '+old)
  js=js.replace(old,new,1)
+# The favorites toolbar is a pressed toggle; pressing it again must close the list.
+toggle_close = re.compile(r"if\\(showing\\)\\{activeRoot=root;return\\}\\s*setMode\\(true,root\\);")
+if toggle_close.search(js):
+ js = toggle_close.sub("setMode(!showing,root);", js, count=1)
+elif "setMode(!showing,root)" not in js:
+ raise SystemExit("V54_FAIL: Favorites toggle cannot close its list")
 h=h[:b]+js+h[z:]
 
 # Keep selection highlighting in all three catalog instances.
