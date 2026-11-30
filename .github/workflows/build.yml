@@ -528,6 +528,8 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
           cp "$BUILD_DIR/app/src/main/assets/rima-lab.html" "$GITHUB_WORKSPACE/review/rima-lab.html"
+          cp "$GITHUB_WORKSPACE/tools/teste_mcs_30.js" "$GITHUB_WORKSPACE/review/teste_mcs_30.js"
+          cp "$GITHUB_WORKSPACE/tools/teste_mcs_ux_v2.js" "$GITHUB_WORKSPACE/review/teste_mcs_ux_v2.js"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
           if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
           if [ -d "$BUILD_DIR/mc-ux-v2-screenshots" ]; then cp -a "$BUILD_DIR/mc-ux-v2-screenshots" "$GITHUB_WORKSPACE/review/mc-ux-v2-screenshots"; fi
