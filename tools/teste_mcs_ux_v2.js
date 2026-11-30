@@ -153,6 +153,9 @@ async function inspectVisual(page, label) {
     }
     const favorites = Array.from(document.querySelectorAll('.rima-v43-fav-row')).filter(visible);
     const favoriteOverflow = favorites.map(rect).filter(r => r && (r.x < -1 || r.right > innerWidth + 1));
+    const catalogRows = Array.from(document.querySelectorAll('#bp .bsl .bi')).filter(visible);
+    const catalogRowsOutsideViewport = catalogRows.map(rect).filter(r => r && (r.x < -1 || r.right > innerWidth + 1));
+    const catalogRowsTooNarrow = catalogRows.map(rect).filter(r => r && r.width < Math.min(280, innerWidth - 16));
     const word = stage && stage.querySelector('#cb');
     const playerTitle = player && player.querySelector('#pwn');
     const titleStyle = playerTitle ? getComputedStyle(playerTitle) : null;
@@ -185,6 +188,9 @@ async function inspectVisual(page, label) {
       playerControlOverlaps: controlOverlaps,
       visibleFavoriteRows: favorites.length,
       favoriteRowsOutsideViewport: favoriteOverflow,
+      visibleCatalogRows: catalogRows.length,
+      catalogRowsOutsideViewport: catalogRowsOutsideViewport,
+      catalogRowsTooNarrow: catalogRowsTooNarrow,
       visibleButtons: Array.from(document.querySelectorAll('button')).filter(visible).length
     };
   }, label);
@@ -203,6 +209,8 @@ async function inspectVisual(page, label) {
     assertOk(!result.playerNavOverlap, label + ': player está sobrepondo a navegação inferior.');
   }
   assertOk(result.favoriteRowsOutsideViewport.length === 0, label + ': linhas de Favoritos cortadas');
+  assertOk(result.catalogRowsOutsideViewport.length === 0, label + ': linhas do catálogo cortadas horizontalmente.');
+  assertOk(result.catalogRowsTooNarrow.length === 0, label + ': cartões do catálogo estreitos demais para leitura.');
   return result;
 }
 async function capture(page, bot, suffix, result) {
