@@ -168,6 +168,61 @@ const shim=String.raw`<script>(()=> {
     await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
     personaActions.push('navigation:step1-forward-step2');
    }
+   // Explore the other top-level destinations as a real user would.
+   // Every tenth persona opens an Aulas lesson and starts the lesson's linked live drill.
+   if(bot%10===1){
+    await click('nav button[data-i="1"]');
+    await page.waitForFunction(()=>document.querySelector('#al')&&document.querySelector('#al').getBoundingClientRect().width>0,null,{timeout:8000});
+    const lessons=page.locator('#al details');
+    const lessonCount=await lessons.count();
+    if(!lessonCount)throw new Error('Aulas: lista de aulas vazia.');
+    const lessonIndex=Math.floor(rnd()*lessonCount);
+    const lesson=lessons.nth(lessonIndex);
+    const lessonTitle=(await lesson.locator('summary').innerText()).replace(/\\s+/g,' ').trim();
+    await lesson.locator('summary').click({timeout:5000});
+    await lesson.locator('button').first().click({timeout:8000});
+    await page.waitForFunction(()=>!document.querySelector('#lv').hidden,null,{timeout:10000});
+    personaActions.push('lesson:open:'+lessonTitle);
+    await click('#lv .bk');
+    await page.waitForFunction(()=>document.querySelector('#lv').hidden&&document.querySelector('nav button[data-i="1"]').classList.contains('on'),null,{timeout:8000});
+    personaActions.push('lesson:drill-returned-to-aulas');
+    await click('nav button[data-i="0"]');
+    await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
+   }
+   // Other personas enter both battle setup paths and exercise the start/back cycle.
+   if(bot%10===2||bot%10===3){
+    await click('nav button[data-i="2"]');
+    await page.waitForFunction(()=>document.querySelector('#bt')&&document.querySelector('#bt').textContent.includes('Batalha'),null,{timeout:8000});
+    const battleOptions=page.locator('#bt .mc');
+    if(await battleOptions.count()<2)throw new Error('Batalha: opções Contra o app/Com um amigo ausentes.');
+    const battleKind=bot%10===2?'solo':'friend';
+    await battleOptions.nth(battleKind==='solo'?0:1).click({timeout:8000});
+    await page.waitForTimeout(100);
+    if(battleKind==='solo'){
+     await click('#bt .go');
+     await page.waitForSelector('#bt .stage',{state:'visible',timeout:8000});
+     personaActions.push('battle:solo-started');
+     await click('#bt .bk');
+     await page.waitForSelector('#bt .go',{state:'visible',timeout:8000});
+     personaActions.push('battle:solo-back-to-setup');
+     await click('#bt .bk');
+    }else{
+     await page.locator('#n1').fill('MC Aurora');
+     await page.locator('#n2').fill('MC Rima');
+     await click('#bt .go');
+     await page.waitForSelector('#bt .stage',{state:'visible',timeout:8000});
+     personaActions.push('battle:friend-stage-opened');
+     const valendo=page.locator('#bt .stage button').filter({hasText:'Valendo'}).first();
+     if(await valendo.count()){await valendo.click({timeout:5000});personaActions.push('battle:round-started');}
+     await click('#bt .bk');
+     await page.waitForSelector('#n1',{state:'visible',timeout:8000});
+     personaActions.push('battle:friend-back-to-setup');
+     await click('#bt .bk');
+    }
+    await click('nav button[data-i="0"]');
+    await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
+    personaActions.push('navigation:return-to-treino');
+   }
    if(localErrors.length)errors.push({bot,errors:localErrors});
    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:true});
    console.log('PERSONA_OK '+bot+'/50 '+JSON.stringify({viewport:wide?'landscape':'portrait',mode:modeName,category,actions:personaActions}));
