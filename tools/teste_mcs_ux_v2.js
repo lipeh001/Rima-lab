@@ -325,6 +325,7 @@ async function runPersona(browser, bot, globalCounters) {
   });
   const page = await context.newPage();
   const errors = [];
+  const visualDefects = [];
   const actions = [];
   const screenshots = [];
   const visual = [];
@@ -340,6 +341,7 @@ async function runPersona(browser, bot, globalCounters) {
     visual: visual,
     metrics: metrics,
     errors: errors,
+    visualDefects: visualDefects,
     ok: false
   };
   page.on('pageerror', error => errors.push({ type: 'pageerror', message: String(error) }));
@@ -396,10 +398,10 @@ async function runPersona(browser, bot, globalCounters) {
         .map(item => item.index)
     );
     assertOk(downloadableRows.length >= 2, 'Catálogo ' + category + ': não há dois beats com permissão de download para testar playlist offline.');
-    const first = await selectTrack(page, '#bp', downloadableRows[0], actions, 'catalog:select-beat-1', visual, errors, screenshots, bot, category);
+    const first = await selectTrack(page, '#bp', downloadableRows[0], actions, 'catalog:select-beat-1', visual, visualDefects, screenshots, bot, category);
     const favoriteKey1 = await addFavorite(page, first.row, actions, 'favorites:add-first');
     persona.selectedBeats.push(first.title);
-    const second = await selectTrack(page, '#bp', downloadableRows[1], actions, 'catalog:select-beat-2', visual, errors, screenshots, bot, category);
+    const second = await selectTrack(page, '#bp', downloadableRows[1], actions, 'catalog:select-beat-2', visual, visualDefects, screenshots, bot, category);
     const favoriteKey2 = await addFavorite(page, second.row, actions, 'favorites:add-second');
     persona.selectedBeats.push(second.title);
     assertOk(favoriteKey1 !== favoriteKey2, 'Favoritos: dois beats diferentes receberam a mesma chave.');
@@ -537,7 +539,7 @@ async function runPersona(browser, bot, globalCounters) {
     const categoryAgain = page.locator('#bp .row .tag.chip').filter({ hasText: category }).first();
     await categoryAgain.click({ timeout: 7000 });
     await waitFor(page, () => document.querySelectorAll('#bp .bsl .bi .mc').length >= 3, null, 'category-restored', 8000);
-    const categoryTrack = await selectTrack(page, '#bp', Math.min(3, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, errors, screenshots, bot, category);
+    const categoryTrack = await selectTrack(page, '#bp', Math.min(3, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
     await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria', null, { timeout: 7000 });
     const categoryTitle = await page.locator('#pwn').innerText();
     const categoryShuffle = page.locator('#pwsh');
@@ -732,6 +734,7 @@ async function runPersona(browser, bot, globalCounters) {
     });
     assertOk(metrics.favoritesAtEnd >= 1, 'Favoritos: os itens não persistiram após navegar por Aulas e Batalha.');
     assertOk(errors.length === 0, 'Erros JavaScript/navegador: ' + JSON.stringify(errors));
+    assertOk(visualDefects.length === 0, 'Defeitos de destaque visual: ' + JSON.stringify(visualDefects));
     const finalVisual = await inspectVisual(page, 'training-restored-final');
     visual.push(finalVisual);
     persona.ok = true;
@@ -744,9 +747,9 @@ async function runPersona(browser, bot, globalCounters) {
     }));
   } catch (error) {
     const message = String(error && error.stack || error);
-    errors.push({ type: 'persona-failure', message: message.slice(0, 5000) });
     persona.ok = false;
     persona.failure = String(error && error.message || error);
+    persona.failureDetails = message.slice(0, 5000);
     globalCounters.failed += 1;
     try {
       await page.screenshot({
@@ -759,11 +762,12 @@ async function runPersona(browser, bot, globalCounters) {
     console.error('UX2_PERSONA_FAIL ' + JSON.stringify({
       bot: bot, viewport: persona.viewport, mode: persona.mode,
       category: persona.category, failure: persona.failure,
-      completedActions: actions, errors: errors
+      completedActions: actions, errors: errors, visualDefects: visualDefects
     }));
   } finally {
     persona.actionCount = actions.length;
     persona.errorCount = errors.length;
+    persona.visualDefectCount = visualDefects.length;
     globalCounters.actions += actions.length;
     globalCounters.screenshots += screenshots.length;
     await context.close().catch(() => {});
@@ -825,7 +829,8 @@ async function runPersona(browser, bot, globalCounters) {
       battleAgainstAppStartAndBack: personas.filter(p => p.actions.some(a => a.action === 'battle:contra-app-stage') && p.actions.some(a => a.action === 'battle:contra-app-back-to-menu')).length,
       battleWithFriendRoundAndBack: personas.filter(p => p.actions.some(a => a.action === 'battle:friend-round-start') && p.actions.some(a => a.action === 'battle:friend-back-to-menu')).length,
       trainingReturn: personas.filter(p => p.actions.some(a => a.action === 'navigation:return-to-training')).length,
-      javascriptErrorsClean: personas.filter(p => p.ok && p.errorCount === 0).length,
+      javascriptErrorsClean: personas.filter(p => p.errorCount === 0).length,
+      visualDefectsClean: personas.filter(p => p.visualDefectCount === 0).length,
       visualGeometrySnapshots: personas.filter(p => p.visual.filter(v => v && v.viewport).length >= 5).length,
       screenshotEvidence: personas.filter(p => p.screenshots.length >= 6).length
     },
