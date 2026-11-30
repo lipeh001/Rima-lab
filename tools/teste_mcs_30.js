@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 'use strict';
-// 30 scripted MC personas: deterministic UI journeys with isolated browser contexts,
-// controlled instrumental catalog fixtures, WAV playback fixture and varied viewports.
+// 50 simulated MC personas: seeded-random, exploratory UI journeys across modes, favorites, beats and orientation.
+// These are browser simulations using fixtures, not physical devices or live Jamendo audio.
 const fs=require('fs'),path=require('path'),{chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||'.');
 const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
-const errors=[],results=[];
+const errors=[],results=[],seed=0x51a7c0de; let rngState=seed; const rnd=()=>{rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296};
 const shim=String.raw`<script>(()=> {
  const store=new Map();
  Object.defineProperty(window,'localStorage',{configurable:true,value:{
@@ -55,8 +55,8 @@ const shim=String.raw`<script>(()=> {
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
-  for(let bot=1;bot<=30;bot++){
-   const wide=bot%3===0,viewport=wide?{width:852,height:393}:{width:393,height:852};
+  for(let bot=1;bot<=50;bot++){
+   const wide=rnd()<0.38,viewport=wide?{width:852,height:393}:{width:393,height:852};
    const page=await browser.newPage({viewport,isMobile:!wide,hasTouch:true});
    const localErrors=[];
    page.on('pageerror',e=>localErrors.push(String(e)));
@@ -79,15 +79,15 @@ const shim=String.raw`<script>(()=> {
    await page.waitForFunction(()=>!document.querySelector('#train-step-2').hidden,null,{timeout:8000});
 
    // Load and select a deterministic instrumental in one of the three categories.
-   const category=['Boom bap','Trap','Drill'][bot%3];
+   const category=['Boom bap','Trap','Drill'][Math.floor(rnd()*3)];
    const chip=page.locator('#bp .row .tag.chip').filter({hasText:category}).first();
    await chip.waitFor({state:'visible',timeout:10000});
    await chip.click({timeout:10000});
    await page.waitForFunction(()=>document.querySelectorAll('#bp .bsl .bi .mc').length>0,null,{timeout:10000});
-   const firstBeat=page.locator('#bp .bsl .bi .mc').first();
+   const beatCount=await page.locator('#bp .bsl .bi .mc').count();\n   const firstBeat=page.locator('#bp .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,beatCount)));
    await firstBeat.click({timeout:10000});
    await page.waitForFunction(()=>!!document.querySelector('#bp .bsl .bi .mc.on'),null,{timeout:5000});
-   if(bot%4===0){
+   if(rnd()<0.55){
     const fav=page.locator('#bp .rima-v43-toggle').first();
     if(await fav.count())await fav.click({timeout:10000});
    }
@@ -98,17 +98,17 @@ const shim=String.raw`<script>(()=> {
    await page.waitForSelector('#lv #stg',{state:'visible',timeout:5000});
 
    // Change category and beat while the stage is open; verify the selected row.
-   const liveCategories=[['Boom bap','Trap','Drill'][bot%3],['Drill','Boom bap','Trap'][bot%3]];
+   const liveCategories=Array.from({length:1+Math.floor(rnd()*4)},()=>['Boom bap','Trap','Drill'][Math.floor(rnd()*3)]);
    for(const nextCategory of liveCategories){
     const liveChip=page.locator('#bq .row .tag.chip').filter({hasText:nextCategory}).first();
     await liveChip.waitFor({state:'visible',timeout:8000});
     await liveChip.click({timeout:10000});
     await page.waitForFunction(()=>document.querySelectorAll('#bq .bsl .bi .mc').length>0,null,{timeout:10000});
-    const liveBeat=page.locator('#bq .bsl .bi .mc').first();
+    const liveCount=await page.locator('#bq .bsl .bi .mc').count();\n    const liveBeat=page.locator('#bq .bsl .bi .mc').nth(Math.floor(rnd()*Math.max(1,liveCount)));
     await liveBeat.click({timeout:10000});
     await page.waitForFunction(()=>!!document.querySelector('#bq .bsl .bi .mc.on'),null,{timeout:5000});
    }
-   if(bot%5===0){
+   if(rnd()<0.45){
     const fav=page.locator('#bq .rima-v43-toggle').first();
     if(await fav.count())await fav.click({timeout:10000});
    }
@@ -130,5 +130,5 @@ const shim=String.raw`<script>(()=> {
  console.log('30 MC SIMULATION RESULTS: '+JSON.stringify(results));
  if(results.length!==30)errors.push({run:'coverage',message:'Não foram concluídas as 30 personas.'});
  if(errors.length){console.error('BOT FAILURES: '+JSON.stringify(errors));process.exit(1)}
- console.log('30/30 personas completed: category selection, selected-row state, stage start, live category switching, and navigation passed without uncaught page errors.');
-})().catch(e=>{console.error('30 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
+ console.log('50/50 seeded-random persona sessions completed: selection, favorites, stage entry, live category changes, orientation transitions, and navigation passed without uncaught page errors.');
+})().catch(e=>{console.error('50 MC SIMULATION ABORTED:',e&&e.stack||String(e));process.exit(1)});
