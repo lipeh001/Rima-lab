@@ -126,9 +126,13 @@ jobs:
           if not p.is_file():
               raise SystemExit("BUILD_BLOCKED: app/build.gradle não encontrado.")
           s = p.read_text(encoding="utf-8")
-          name = re.search(r"\\bversionName\\s*(?:=\\s*)?['\\\"]([^'\\\"]+)['\\\"]", s)
-          code = re.search(r"\\bversionCode\\s*(?:=\\s*)?(\\d+)", s)
-          actual = (name.group(1) if name else "ausente", int(code.group(1)) if code else -1)
+          vline = next((x for x in s.splitlines() if "versionName" in x), "")
+          quote = "'" if "'" in vline else '"'
+          version_name = vline.split(quote)[1] if quote in vline and len(vline.split(quote)) > 1 else "ausente"
+          cline = next((x for x in s.splitlines() if "versionCode" in x), "")
+          digits = "".join(ch for ch in cline.split("versionCode", 1)[-1] if ch.isdigit())
+          version_code = int(digits) if digits else -1
+          actual = (version_name, version_code)
           expected = ("3.6.3", 105)
           print(f"Fonte encontrada: versionName={actual[0]}, versionCode={actual[1]}")
           if actual != expected:
@@ -489,9 +493,13 @@ jobs:
           import re, sys
           from pathlib import Path
           s = Path(sys.argv[1]).read_text(encoding="utf-8")
-          name = re.search(r"\\bversionName\\s*(?:=\\s*)?['\\\"]([^'\\\"]+)['\\\"]", s)
-          code = re.search(r"\\bversionCode\\s*(?:=\\s*)?(\\d+)", s)
-          actual = (name.group(1) if name else "ausente", int(code.group(1)) if code else -1)
+          vline = next((x for x in s.splitlines() if "versionName" in x), "")
+          quote = "'" if "'" in vline else '"'
+          version_name = vline.split(quote)[1] if quote in vline and len(vline.split(quote)) > 1 else "ausente"
+          cline = next((x for x in s.splitlines() if "versionCode" in x), "")
+          digits = "".join(ch for ch in cline.split("versionCode", 1)[-1] if ch.isdigit())
+          version_code = int(digits) if digits else -1
+          actual = (version_name, version_code)
           if actual != ("3.6.4", 106):
               raise SystemExit(f"BUILD_BLOCKED: o pipeline não pode exportar {actual[0]}/code{actual[1]} como versão 3.6.4.")
           print("Versão confirmada: 3.6.4 / versionCode 106.")
