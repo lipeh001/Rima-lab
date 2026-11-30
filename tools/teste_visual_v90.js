@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+'use strict';
+const fs=require('fs'),path=require('path');
+const root=path.resolve(process.argv[2]||'.');
+const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
+const assert=(ok,msg)=>{if(!ok)throw new Error('V90_TEST_FAIL: '+msg)};
+const id='rimalab-landscape-stage-selector-columns-v90';
+const a=html.indexOf('<style id="'+id+'">'),b=html.indexOf('</style>',a),css=html.slice(a,b);
+assert(a>0&&b>a,'CSS V90 ausente');
+assert(css.includes('grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)!important'),'layout não separa palco e selector em duas colunas');
+assert(css.includes('grid-template-rows:40px minmax(0,1fr) 40px!important'),'layout horizontal reserva linhas para retorno, card e avanço');
+assert(css.includes('> #stg.stage')&&css.includes('grid-column:1!important')&&css.includes('grid-row:1/4!important'),'palco não ocupa a coluna esquerda independente');
+assert(css.includes('> .card:not(.stage)')&&css.includes('grid-column:2!important')&&css.includes('grid-row:2!important')&&css.includes('overflow-y:auto!important'),'selector não está isolado e rolável na coluna direita');
+assert(css.includes('> .bk')&&css.includes('grid-row:1!important')&&css.includes('> .btn.w')&&css.includes('grid-row:3!important'),'botões back/next não estão na coluna de selector');
+const scriptId='rimalab-landscape-stage-selector-columns-v90-runtime';
+const s=html.indexOf('<script id="'+scriptId+'">'),e=html.indexOf('</script>',s),runtime=html.slice(s,e);
+assert(s>0&&e>s,'runtime V90 ausente');
+assert(runtime.includes("set(lv,'grid-template-columns','minmax(0,1.42fr) minmax(0,1fr)')"),'runtime não restaura duas colunas contra o inline V87');
+assert(runtime.includes("set(stage,'grid-column','1')")&&runtime.includes("set(stage,'grid-row','1/4')"),'runtime não posiciona o palco');
+assert(runtime.includes("set(card,'grid-column','2')")&&runtime.includes("set(card,'grid-row','2')"),'runtime não posiciona o selector');
+assert(runtime.includes("set(back,'grid-column','2')")&&runtime.includes("set(go,'grid-row','3')"),'runtime não posiciona back/next');
+assert(runtime.includes('function restore()')&&runtime.includes("clean(stage,['grid-column','grid-row")&&runtime.includes('restore();return'),'runtime não limpa hit-target inline ao girar');
+assert(runtime.includes('window.rimaV90RefreshStageSelectorColumns=schedule'),'refresh V90 não exposto');
+console.log('V90_TEST_OK: landscape stage and selector columns are enforced over inline V87 styles and clean on rotation');

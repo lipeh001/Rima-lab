@@ -507,6 +507,13 @@ jobs:
         run: |
           node tools/teste_visual_v89.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir sobreposição entre palco e selector de beats em paisagem V90
+        run: python3 tools/patch_visual_v90.py "$BUILD_DIR"
+      - name: Validar hit-target e colunas independentes em paisagem V90
+        shell: bash
+        run: |
+          node tools/teste_visual_v90.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
@@ -540,68 +547,14 @@ jobs:
           grep -q 'window.rimaV88RefreshStageLayout' "$HTML"
           grep -q 'rimalab-landscape-stage-hit-targets-v89' "$HTML"
           grep -q 'window.rimaV89RefreshStageHitTargets' "$HTML"
+          grep -q 'rimalab-landscape-stage-selector-columns-v90' "$HTML"
+          grep -q 'window.rimaV90RefreshStageSelectorColumns' "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
           grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
           grep -q 'api(k);syncFavoriteDownloads(k);setTimeout' "$HTML"
           test -s "$SEED"
           node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
-          echo "AUDIT_BUILD_READY: patches V87/V88/V89, Favorites download busy runtime and seed 88/77/74 verified."
-      - uses: actions/setup-java@v4
-        name: Preparar Java 17 para APK debug
-        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Aceitar licenças Android para APK debug
-        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-      - uses: gradle/actions/setup-gradle@v4
-        name: Preparar Gradle 8.7 para APK debug
-        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
-        with:
-          gradle-version: 8.7
-      - name: Compilar APK debug antecipadamente
-        id: compile_debug_apk
-        if: ${{ always() && steps.audit_ready.conclusion == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$BUILD_DIR"
-          gradle --no-daemon assembleDebug
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          python3 - "$APK" <<'PY'
-          import sys, zipfile
-          from pathlib import Path
-          apk = Path(sys.argv[1])
-          with zipfile.ZipFile(apk) as z:
-              names = set(z.namelist())
-              if "AndroidManifest.xml" not in names:
-                  raise SystemExit("APK inválido: AndroidManifest.xml ausente")
-              if not any(n.startswith("classes") and n.endswith(".dex") for n in names):
-                  raise SystemExit("APK inválido: classes.dex ausente")
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit(f"APK inválido: entrada corrompida {bad}")
-          if apk.stat().st_size < 100_000:
-              raise SystemExit(f"APK inesperadamente pequeno: {apk.stat().st_size} bytes")
-          print(f"APK DEBUG VALIDADO: {apk.stat().st_size} bytes")
-          PY
-          mkdir -p "$GITHUB_WORKSPACE/out"
-          cp "$APK" "$GITHUB_WORKSPACE/out/RimaLab.apk"
-          sha256sum "$GITHUB_WORKSPACE/out/RimaLab.apk" | tee "$GITHUB_WORKSPACE/out/RimaLab.apk.sha256"
-      - name: Publicar APK debug instalável
-        if: ${{ always() && hashFiles('out/RimaLab.apk') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: RimaLab-debug-apk
-          path: |
-            out/RimaLab.apk
-            out/RimaLab.apk.sha256
-          if-no-files-found: error
+          echo "AUDIT_BUILD_READY: patches V87/V88/V89/V90, Favorites download busy runtime and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: always()
@@ -611,6 +564,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/rimalab-mc" --no-save playwright@1.56.1
           "$RUNNER_TEMP/rimalab-mc/node_modules/.bin/playwright" install --with-deps chromium
       - name: Simular 50 MCs em jornadas orgânicas, modos, favoritos e rotação
+        id: mcs_30
         if: ${{ always() && steps.playwright_install.conclusion == 'success' && steps.audit_ready.conclusion == 'success' }}
         shell: bash
         env:
@@ -621,6 +575,7 @@ jobs:
         shell: bash
         run: node --check tools/teste_mcs_ux_v2.js
       - name: Executar bateria profunda UX V2 — 50 personas completas
+        id: ux_v2
         if: ${{ always() && steps.playwright_install.conclusion == 'success' && steps.audit_ready.conclusion == 'success' && steps.catalog_fallback.conclusion == 'success' }}
         shell: bash
         env:
@@ -637,6 +592,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v88.js" "$GITHUB_WORKSPACE/review/teste_visual_v88.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v89.py" "$GITHUB_WORKSPACE/review/patch_visual_v89.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v89.js" "$GITHUB_WORKSPACE/review/teste_visual_v89.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_visual_v90.py" "$GITHUB_WORKSPACE/review/patch_visual_v90.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_visual_v90.js" "$GITHUB_WORKSPACE/review/teste_visual_v90.js"
           if [ -f "$BUILD_DIR/mc-persona-report.json" ]; then cp "$BUILD_DIR/mc-persona-report.json" "$GITHUB_WORKSPACE/review/mc-persona-report.json"; fi
           if [ -d "$BUILD_DIR/mc-persona-screenshots" ]; then cp -a "$BUILD_DIR/mc-persona-screenshots" "$GITHUB_WORKSPACE/review/mc-persona-screenshots"; fi
           if [ -f "$BUILD_DIR/mc-ux-v2-report.json" ]; then cp "$BUILD_DIR/mc-ux-v2-report.json" "$GITHUB_WORKSPACE/review/mc-ux-v2-report.json"; fi
@@ -644,6 +601,68 @@ jobs:
           if [ -f "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json" "$GITHUB_WORKSPACE/review/boom-bap-extra.json"; else echo "::warning::Catálogo extra Boom bap ausente; preservando o restante do relatório."; fi
           if [ -f "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" ]; then cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"; else echo "::warning::Seed do catálogo ausente; preservando o restante do relatório."; fi
           if [ -f "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" ]; then cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.8.8-VALIDADO.txt"; else echo "::warning::Manifesto de catálogo ausente; preservando o restante do relatório."; fi
+      - uses: actions/setup-java@v4
+        name: Preparar Java 17 para APK debug
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Aceitar licenças Android para APK debug
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        name: Preparar Gradle 8.7 para APK debug
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        with:
+          gradle-version: 8.7
+      - name: Compilar e verificar APK debug após ambas as baterias
+        id: compile_debug_apk
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$BUILD_DIR"
+          gradle --no-daemon assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          apk = Path(sys.argv[1])
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              if "AndroidManifest.xml" not in names: raise SystemExit("APK inválido: AndroidManifest.xml ausente")
+              if not any(n.startswith("classes") and n.endswith(".dex") for n in names): raise SystemExit("APK inválido: classes.dex ausente")
+              bad = z.testzip()
+              if bad: raise SystemExit(f"APK inválido: entrada corrompida {bad}")
+          if apk.stat().st_size < 100_000: raise SystemExit(f"APK inesperadamente pequeno: {apk.stat().st_size} bytes")
+          print(f"APK DEBUG VALIDADO: {apk.stat().st_size} bytes")
+          PY
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee "$GITHUB_WORKSPACE/out/badging.txt"
+          grep -q "versionCode='107'" "$GITHUB_WORKSPACE/out/badging.txt"
+          grep -q "versionName='3.6.5'" "$GITHUB_WORKSPACE/out/badging.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/out/RimaLab.apk"
+          sha256sum "$GITHUB_WORKSPACE/out/RimaLab.apk" | tee "$GITHUB_WORKSPACE/out/RimaLab.apk.sha256"
+      - name: Publicar APK debug instalável verificado
+        if: ${{ success() && hashFiles('out/RimaLab.apk') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: RimaLab-debug-apk
+          path: |
+            out/RimaLab.apk
+            out/RimaLab.apk.sha256
+            out/debug-signature-verification.txt
+            out/badging.txt
+          if-no-files-found: error
       - uses: actions/setup-java@v4
         if: false # APK compilation deferred until user authorization
         with:

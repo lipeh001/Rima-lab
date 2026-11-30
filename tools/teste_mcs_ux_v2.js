@@ -498,8 +498,13 @@ async function runPersona(browser, bot, globalCounters) {
     const favoriteTitles = await page.locator('#bp .rima-v43-fav-row [data-v43-play] b').allInnerTexts();
     assertOk(favoriteTitles.length === 2, 'Playlist de favoritos: títulos não correspondem à quantidade salva.');
     await page.locator('#bp .rima-v43-fav-row [data-v43-play]').first().click({ timeout: 7000 });
-    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nos favoritos' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
-    actions.push({ action: 'playlist:favorites-start', result: 'queue-context-confirmed-player-gated-in-setup', playerVisibleInSetup: await page.locator('#pbar').isVisible() });
+    await waitFor(page, key => {
+      const state = window.ZS;
+      return !!state && state.k === 'lib' && String(state.key) === String(key);
+    }, favoriteKey1, 'favorites-queue-selection-confirmed-in-setup', 7000);
+    const playerControlsVisibleInSetup = await page.locator('#pbar #pwsh').isVisible();
+    assertOk(!playerControlsVisibleInSetup, 'Player V51: controles persistentes ficaram visíveis antes do palco ao vivo.');
+    actions.push({ action: 'playlist:favorites-start', result: 'queue-selection-confirmed-player-gated-in-setup', selectedKey: favoriteKey1, playerControlsVisibleInSetup: playerControlsVisibleInSetup });
 
     // 6) Remove and re-add a favorite in setup.
     const secondHeart = page.locator('#bp .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-heart]');
@@ -526,9 +531,13 @@ async function runPersona(browser, bot, globalCounters) {
     const categoryAgain = page.locator('#bp .row .tag.chip').filter({ hasText: category }).first();
     await categoryAgain.click({ timeout: 7000 });
     await waitFor(page, () => document.querySelectorAll('#bp .bsl .bi .mc').length >= 3, null, 'category-restored', 8000);
-    await selectTrack(page, '#bp', Math.min(2, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
-    await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 });
-    actions.push({ action: 'playlist:category-queue-start', result: 'queue-context-confirmed-player-gated-in-setup' });
+    const categoryQueueTrack = await selectTrack(page, '#bp', Math.min(2, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
+    await waitFor(page, ({ category, expected }) => {
+      const state = window.ZS;
+      const norm = value => String(value || '').normalize('NFKC').replace(/\\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+      return !!state && state.k === 'lib' && state.s === category && norm(state.name) === norm(expected);
+    }, { category: category, expected: categoryQueueTrack.title }, 'category-queue-selection-confirmed-in-setup', 7000);
+    actions.push({ action: 'playlist:category-queue-start', result: 'queue-selection-confirmed-player-gated-in-setup', selectedBeat: categoryQueueTrack.title, playerControlsVisibleInSetup: playerControlsVisibleInSetup });
 
     // 8) Enter the live stage, validate BPM policy, rhyme hints and viewport stability.
     await click(page, '#train-step-2 .training-footer .go', actions, 'training:open-live-stage');
