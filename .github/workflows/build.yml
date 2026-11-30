@@ -164,7 +164,7 @@ on:
       - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   actions: read
