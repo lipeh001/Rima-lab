@@ -129,6 +129,8 @@ on:
       - 'tools/teste_visual_v81.js'
       - 'tools/patch_visual_v86.py'
       - 'tools/teste_visual_v86.js'
+      - 'tools/patch_visual_v87.py'
+      - 'tools/teste_visual_v87.js'
       - 'tools/teste_visual_v22.js'
       - 'tools/patch_visual_v18.py'
       - 'tools/teste_visual_v18.js'
@@ -463,6 +465,13 @@ jobs:
         shell: bash
         run: |
           node tools/teste_visual_v85.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir palco horizontal, palavra e restaurar modo retrato V87 (3.6.5)
+        run: python3 tools/patch_visual_v87.py "$BUILD_DIR"
+      - name: Validar palco V87 e retorno ao retrato
+        shell: bash
+        run: |
+          node tools/teste_visual_v87.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Corrigir estrutura horizontal do palco e lista vertical V86 (3.6.4)
         run: python3 tools/patch_visual_v86.py "$BUILD_DIR"
