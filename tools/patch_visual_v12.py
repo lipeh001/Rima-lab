@@ -58,7 +58,7 @@ replace_once(old_rhyme, new_rhyme, 'correspondência fonética das rimas')
 legacy_poste = "'POSTE':['teste','veste','agreste','nordeste'],"
 if legacy_poste in html:
     replace_once(legacy_poste,
-                 "'POSTE':['goste','encoste','desgoste','aposte'],\\n  'DENUNCIA':['renúncia','pronúncia','anúncia'],\\n  'MERITO':['pretérito','emérito','demérito'],",
+                 "'POSTE':['goste','encoste','desgoste','aposte'],\n  'DENUNCIA':['renúncia','pronúncia','anúncia'],\n  'MERITO':['pretérito','emérito','demérito'],",
                  'dicas rápidas de rima')
 elif "'POSTE':['goste','encoste','desgoste','aposte']" not in html:
     raise SystemExit('V12_FAIL: lista rápida de rimas POSTE não encontrada')
