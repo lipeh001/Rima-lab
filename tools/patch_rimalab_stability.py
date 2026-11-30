@@ -26,6 +26,12 @@ replace_once(
     "chave da faixa que falhou"
 )
 
+replace_once(
+    "if(window.rimaV41AdvanceFailedTrack(ck)){zMsg('Beat indisponível. Procurando a próxima faixa…');return}",
+    "if(window.rimaV41AdvanceFailedTrack(ck)){zMsg('');try{zBarUI()}catch(e){}return}",
+    "estado visual depois do avanço automático"
+)
+
 # Refresh the Favorites queue from the real saved list before skipping a broken favorite.
 # This prevents stale/removed favorites from being played and keeps recovery in the playlist.
 old_queue = """ function advanceFailedTrack(key){
