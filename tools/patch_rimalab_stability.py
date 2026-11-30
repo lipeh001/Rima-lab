@@ -1,3 +1,4 @@
+# QA branch build trigger; runtime patch identical to main.
 #!/usr/bin/env python3
 """Consolidated Rima Lab runtime stability fixes: queue recovery, fast failure and stable typography."""
 from pathlib import Path
