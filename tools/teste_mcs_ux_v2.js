@@ -847,15 +847,20 @@ async function runPersona(browser, bot, globalCounters) {
     const offlinePlay = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey1 + '"] [data-v43-play]').first();
     await offlinePlay.waitFor({ state: 'visible', timeout: 7000 });
     const localReadsBefore = await page.evaluate(() => window.__auditNative.localReads.length);
+    const audioStartupStarted = Date.now();
     await context.setOffline(true);
     await offlinePlay.click({ timeout: 7000 });
     await page.waitForFunction(before => window.__auditNative.localReads.length > before, localReadsBefore, { timeout: 8000 });
     const localReadsAfter = await page.evaluate(() => window.__auditNative.localReads.length);
+    await page.waitForFunction(() => typeof zPL !== 'undefined' && !!zPL, null, { timeout: 2500 });
+    const audioStartupLatencyMs = Date.now() - audioStartupStarted;
     metrics.localReadsBefore = localReadsBefore; metrics.localReadsAfter = localReadsAfter;
+    metrics.audioStartupLatencyMs = audioStartupLatencyMs;
+    assertOk(audioStartupLatencyMs <= 2000, 'Offline: o beat salvo demorou ' + audioStartupLatencyMs + 'ms para começar.');
     assertOk(localReadsAfter > localReadsBefore, 'Offline: o player não leu o arquivo local depois de salvar o beat.');
     await context.setOffline(false);
     assertOk(localReadsAfter - localReadsBefore === 1, 'Offline: era esperada exatamente uma leitura local por reprodução.');
-    actions.push({ action: 'offline:play-saved-track-without-network', result: 'local-file-read', localReads: localReadsAfter - localReadsBefore });
+    actions.push({ action: 'offline:play-saved-track-without-network', result: 'local-file-read-and-playing', localReads: localReadsAfter - localReadsBefore, latencyMs: audioStartupLatencyMs });
 
     // V93 keeps the selected beat's player visible through offline loading and while paused.
     const player = page.locator('#pbar');
@@ -1189,6 +1194,7 @@ async function runPersona(browser, bot, globalCounters) {
       favoritesDownloadBusyFeedback: personas.filter(p => p.actions.some(a => a.action === 'download:favorites-row' && a.busyFeedback === true)).length,
       downloadLatencyRecorded: personas.filter(p => Array.isArray(p.metrics.downloadLatenciesMs) && p.metrics.downloadLatenciesMs.length >= 2 && p.metrics.downloadLatenciesMs.every(ms => ms <= 500)).length,
       offlinePlayback: personas.filter(p => p.actions.some(a => a.action === 'offline:play-saved-track-without-network')).length,
+      offlineAudioStartupFast: personas.filter(p => p.actions.some(a => a.action === 'offline:play-saved-track-without-network' && a.latencyMs <= 2000)).length,
       playerVisibleAfterOfflinePlayback: personas.filter(p => p.actions.some(a => a.action === 'player:visible-after-offline-playback')).length,
       favoritesPlaylistStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:favorites-start')).length,
       categoryQueueStart: personas.filter(p => p.actions.some(a => a.action === 'playlist:category-queue-start')).length,
