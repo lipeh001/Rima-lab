@@ -61,6 +61,10 @@ once("if(!e||!stage||!stage.clientWidth)return;\n  const text=(e.textContent||''
      "if(!e||!stage||!stage.clientWidth)return;\n  if(e.classList.contains('rima-v95-word-content')){e.style.removeProperty('font-size');return;}\n  const text=(e.textContent||'').trim();",
      "word-fit observer transient resize")
 
+once("let td=an.drop>0?g0+Math.round((an.drop-g0)/br)*br:-1;",
+     "let td=-1;if(an.drop>0){const q=(an.drop-g0)/br,nearest=Math.round(q),k=Math.abs(q-nearest)<=.04?nearest:Math.ceil(q-.02);td=g0+k*br}",
+     "analysis drop must not snap countdown backwards")
+
 # Never snap the detected downbeat backwards to an earlier grid beat. The previous
 # nearest-beat rule could start 3-2-1 before the first audible transient by up to 0.45 beat.
 once("if(sv)td=sv.p+Math.round((td-sv.p)/br)*br;else{const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br}",
