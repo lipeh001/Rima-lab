@@ -509,7 +509,6 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/rimalab-mc/node_modules
         run: node tools/teste_mcs_30.js "$BUILD_DIR"
       - name: Exportar HTML e catálogo para revisão
-        if: false # Audit-only: APK build explicitly deferred
         run: |
           mkdir -p "$GITHUB_WORKSPACE/review"
           cp "$BUILD_DIR/app/src/main/assets/rima-lab.html" "$GITHUB_WORKSPACE/review/rima-lab.html"
@@ -517,19 +516,15 @@ jobs:
           cp "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json" "$GITHUB_WORKSPACE/review/catalog-seed.json"
           cp "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt" "$GITHUB_WORKSPACE/review/CATALOGO-2.8.8-VALIDADO.txt"
       - uses: actions/setup-java@v4
-        if: false # Audit-only: APK build explicitly deferred
         with:
           distribution: temurin
           java-version: '17'
       - name: Aceitar licenças do Android
-        if: false # Audit-only: APK build explicitly deferred
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
-        if: false # Audit-only: APK build explicitly deferred
         with:
           gradle-version: 8.7
       - name: Compilar APK
-        if: false # Audit-only: APK build explicitly deferred
         shell: bash
         run: |
           cd "$BUILD_DIR"
@@ -537,13 +532,11 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/RimaLab.apk"
       - uses: actions/upload-artifact@v4
-        if: false # Audit-only: APK build explicitly deferred
         with:
           name: RimaLab-apk
           path: out/RimaLab.apk
           if-no-files-found: error
       - name: Gerar APK release para assinatura de produção
-        if: false # Audit-only: APK build explicitly deferred
         shell: bash
         run: |
           set -euo pipefail
@@ -561,7 +554,6 @@ jobs:
           test -s "$GITHUB_WORKSPACE/out/RimaLab-release-unsigned.apk"
           echo "APK release gerado."
       - name: Assinar APK release com chave de produção (V2/V3)
-        if: false # Audit-only: APK build explicitly deferred
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -570,10 +562,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          test -n "$ANDROID_KEYSTORE_PASSWORD"
-          test -n "$ANDROID_KEY_ALIAS"
-          test -n "$ANDROID_KEY_PASSWORD"
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" || -z "${ANDROID_KEYSTORE_PASSWORD:-}" || -z "${ANDROID_KEY_ALIAS:-}" || -z "${ANDROID_KEY_PASSWORD:-}" ]]; then
+            echo "::warning::Production signing secrets are unavailable; unsigned release and debug APK artifacts will still be delivered."
+            exit 0
+          fi
           KEYSTORE="$RUNNER_TEMP/rimalab-release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
@@ -590,21 +582,19 @@ jobs:
           grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' "$GITHUB_WORKSPACE/out/signature-verification.txt"
           echo "APK release assinado e validado com V2/V3."
       - uses: actions/upload-artifact@v4
-        if: false # Audit-only: APK build explicitly deferred
+        if: ${{ success() && hashFiles('out/RimaLab-3.6.5.apk') != '' }}
         with:
           name: RimaLab-3.6.5-release-signed
           path: |
-            out/RimaLab-3.6.4.apk
+            out/RimaLab-3.6.5.apk
             out/signature-verification.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: false # Audit-only: APK build explicitly deferred
         with:
           name: RimaLab-release-unsigned
           path: out/RimaLab-release-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: false # Audit-only: APK build explicitly deferred
         with:
           name: RimaLab-review
           path: review/*
