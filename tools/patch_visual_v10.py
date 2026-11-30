@@ -80,6 +80,6 @@ if vc<29:g=g[:m.start(1)]+"29"+g[m.end(1):]
 m=re.search(r"(?m)^\s*versionName\s*(?:=\s*)?['\"]([^'\"]+)['\"]",g)
 if not m: raise SystemExit("VISUAL_V10_FAIL: versionName directive not found")
 vn=m.group(1)
-if vn=="2.9.1":g=g[:m.start(1)]+"2.9.2"+g[m.end(1):]
+if vn!="2.9.2":g=g[:m.start(1)]+"2.9.2"+g[m.end(1):]
 gp.write_text(g,encoding="utf-8")
 print("VISUAL_V10_OK")
