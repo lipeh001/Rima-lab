@@ -218,23 +218,63 @@ async function checkFavoriteStore(page, key, shouldExist, label) {
   }, { key: key, shouldExist: shouldExist }, { timeout: 6000 });
   return label;
 }
-async function selectTrack(page, rootSelector, index, actions, label) {
+async function selectTrack(page, rootSelector, index, actions, label, visual, errors, screenshots, bot, expectedCategory) {
   const row = page.locator(rootSelector + ' .bsl .bi').nth(index);
   await row.waitFor({ state: 'visible', timeout: 8000 });
   const button = row.locator('.mc').first();
   const title = cleanText(await button.locator('b').innerText());
   await button.scrollIntoViewIfNeeded();
   await button.click({ timeout: 8000 });
-  await page.waitForFunction(({ root, index, expected }) => {
+  try {
+    await page.waitForFunction(({ root, index, expected, category }) => {
+      const rows = Array.from(document.querySelectorAll(root + ' .bsl .bi'));
+      const selectedRow = rows[index];
+      const button = selectedRow && selectedRow.querySelector('.mc');
+      const state = window.ZS;
+      const normalize = value => String(value || '').replace(/\\s+/g, ' ').trim();
+      return !!button && !!state && state.k === 'lib' && state.i === index &&
+        state.s === category && normalize(state.name) === expected;
+    }, { root: rootSelector, index: index, expected: title, category: expectedCategory }, { timeout: 8000 });
+  } catch (stateError) {
+    const diagnostic = await page.evaluate(({ root, index }) => {
+      const rows = Array.from(document.querySelectorAll(root + ' .bsl .bi'));
+      const button = rows[index] && rows[index].querySelector('.mc');
+      const state = window.ZS || {};
+      return {
+        rowCount: rows.length, targetIndex: index,
+        targetText: button ? String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\\s+/g, ' ').trim() : null,
+        targetClasses: button ? button.className : null,
+        selectedState: { k: state.k, i: state.i, s: state.s, name: state.name, key: state.key }
+      };
+    }, { root: rootSelector, index: index });
+    throw new Error(label + ': o estado interno de seleção não confirmou a faixa. Diagnóstico: ' + JSON.stringify(diagnostic) + '; ' + String(stateError.message || stateError));
+  }
+  const visualSelected = await page.waitForFunction(({ root, index }) => {
     const rows = Array.from(document.querySelectorAll(root + ' .bsl .bi'));
-    const selectedRow = rows[index];
-    const button = selectedRow && selectedRow.querySelector('.mc');
-    if (!button || !button.classList.contains('on')) return false;
-    const actualTitle = String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\s+/g, ' ').trim();
-    return actualTitle === expected;
-  }, { root: rootSelector, index: index, expected: title }, { timeout: 10000 });
-  actions.push({ action: label, result: 'selected-row-active', beat: title });
-  return { row: row, title: title };
+    return !!(rows[index] && rows[index].querySelector('.mc') && rows[index].querySelector('.mc').classList.contains('on'));
+  }, { root: rootSelector, index: index }, { timeout: 1200 }).catch(() => false);
+  if (!visualSelected) {
+    const diagnostic = await page.evaluate(({ root, index }) => {
+      const rows = Array.from(document.querySelectorAll(root + ' .bsl .bi'));
+      const button = rows[index] && rows[index].querySelector('.mc');
+      const state = window.ZS || {};
+      return {
+        rowCount: rows.length, targetIndex: index,
+        targetText: button ? String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\\s+/g, ' ').trim() : null,
+        targetClasses: button ? button.className : null,
+        selectedState: { k: state.k, i: state.i, s: state.s, name: state.name, key: state.key }
+      };
+    }, { root: rootSelector, index: index });
+    const evidence = path.join(screenshotDir, 'persona-' + String(bot).padStart(2, '0') + '-selection-' + safeName(label) + '.png');
+    await page.screenshot({ path: evidence, animations: 'disabled', fullPage: false }).catch(() => {});
+    screenshots.push(path.basename(evidence));
+    visual.push({ type: 'selection-highlight', label: label, beat: title, confirmed: false, diagnostic: diagnostic });
+    errors.push({ type: 'visual-defect', message: label + ': estado interno confirmou a faixa, mas o destaque visual não apareceu. ' + JSON.stringify(diagnostic) });
+  } else {
+    visual.push({ type: 'selection-highlight', label: label, beat: title, confirmed: true });
+  }
+  actions.push({ action: label, result: 'selection-state-confirmed', beat: title, visualHighlight: visualSelected });
+  return { row: row, title: title, visualSelected: visualSelected };
 }
 async function addFavorite(page, row, actions, label) {
   let heart = row.locator('[data-rima-fav]').first();
@@ -348,10 +388,10 @@ async function runPersona(browser, bot, globalCounters) {
         .map(item => item.index)
     );
     assertOk(downloadableRows.length >= 2, 'Catálogo ' + category + ': não há dois beats com permissão de download para testar playlist offline.');
-    const first = await selectTrack(page, '#bp', downloadableRows[0], actions, 'catalog:select-beat-1');
+    const first = await selectTrack(page, '#bp', downloadableRows[0], actions, 'catalog:select-beat-1', visual, errors, screenshots, bot, category);
     const favoriteKey1 = await addFavorite(page, first.row, actions, 'favorites:add-first');
     persona.selectedBeats.push(first.title);
-    const second = await selectTrack(page, '#bp', downloadableRows[1], actions, 'catalog:select-beat-2');
+    const second = await selectTrack(page, '#bp', downloadableRows[1], actions, 'catalog:select-beat-2', visual, errors, screenshots, bot, category);
     const favoriteKey2 = await addFavorite(page, second.row, actions, 'favorites:add-second');
     persona.selectedBeats.push(second.title);
     assertOk(favoriteKey1 !== favoriteKey2, 'Favoritos: dois beats diferentes receberam a mesma chave.');
@@ -472,7 +512,7 @@ async function runPersona(browser, bot, globalCounters) {
     const categoryAgain = page.locator('#bp .row .tag.chip').filter({ hasText: category }).first();
     await categoryAgain.click({ timeout: 7000 });
     await waitFor(page, () => document.querySelectorAll('#bp .bsl .bi .mc').length >= 3, null, 'category-restored', 8000);
-    const categoryTrack = await selectTrack(page, '#bp', Math.min(3, rowCount - 1), actions, 'catalog:select-category-queue-beat');
+    const categoryTrack = await selectTrack(page, '#bp', Math.min(3, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, errors, screenshots, bot, category);
     await page.waitForFunction(() => document.querySelector('#pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria', null, { timeout: 7000 });
     const categoryTitle = await page.locator('#pwn').innerText();
     const categoryShuffle = page.locator('#pwsh');
