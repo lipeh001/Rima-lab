@@ -56,9 +56,18 @@ service_path.write_text(service,encoding='utf-8')
 # Android update version.
 gp=root/'app/build.gradle'
 g=gp.read_text(encoding='utf-8')
-g=g.replace('versionCode 29','versionCode 30',1)
-g=g.replace("versionName '2.9.2'","versionName '2.9.3'",1)
-if 'versionCode 30' not in g or "versionName '2.9.3'" not in g: raise SystemExit('V11_FAIL: versão')
+m=re.search(r"(?m)^\s*versionCode\s*(?:=\s*)?(\d+)",g)
+if not m: raise SystemExit('V11_FAIL: versionCode')
+vc=int(m.group(1))
+g=g[:m.start(1)]+str(vc+1)+g[m.end(1):]
+m=re.search(r"(?m)^\s*versionName\s*(?:=\s*)?['\"]([^'\"]+)['\"]",g)
+if not m: raise SystemExit('V11_FAIL: versionName')
+vn=m.group(1)
+parts=vn.split('.')
+if len(parts)>=3 and all(p.isdigit() for p in parts[-2:]):
+ parts[-1]=str(int(parts[-1])+1); newvn='.'.join(parts)
+else: newvn=vn+'-test'
+g=g[:m.start(1)]+newvn+g[m.end(1):]
 gp.write_text(g,encoding='utf-8')
 hp.write_text(s,encoding='utf-8')
 print('VISUAL_V11_OK')
