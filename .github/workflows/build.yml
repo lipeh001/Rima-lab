@@ -171,6 +171,35 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+      - name: Registrar ID da execução para auditoria remota
+        if: ${{ github.ref == 'refs/heads/main' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          data = {
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_number": int(os.environ["GITHUB_RUN_NUMBER"]),
+              "run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "sha": os.environ["GITHUB_SHA"],
+              "ref": os.environ["GITHUB_REF"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "created_at": datetime.now(timezone.utc).isoformat()
+          }
+          Path("audit/latest-run.json").write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audit/latest-run.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: record Rima Lab audit run metadata"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Reparar arquivo compactado do catálogo validado
         shell: bash
         env:
