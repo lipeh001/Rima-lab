@@ -204,7 +204,7 @@ jobs:
           echo "::warning::Jamendo indisponível ou sem resultados qualificados após 4 tentativas. Prosseguindo com catálogo local e validações restantes."
           exit 0
       - name: Baixar catálogo da última 3.6.4 validada para fallback offline
-        if: always()
+        if: false # seed local é validado no gate; evita download cross-run pendurado
         uses: actions/download-artifact@v4
         with:
           name: RimaLab-review
