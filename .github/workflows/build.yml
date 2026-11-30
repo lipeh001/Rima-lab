@@ -157,6 +157,8 @@ on:
       - 'tools/teste_visual_v92.js'
       - 'tools/patch_visual_v93.py'
       - 'tools/teste_visual_v93.js'
+      - 'tools/patch_visual_v94.py'
+      - 'tools/teste_visual_v94.js'
       - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
@@ -625,6 +627,13 @@ jobs:
         run: |
           node tools/teste_visual_v93.js "$BUILD_DIR"
           (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
+      - name: Corrigir hit-testing, player persistente e quebra de texto V94
+        run: python3 tools/patch_visual_v94.py "$BUILD_DIR"
+      - name: Validar correções de interação e layout V94
+        shell: bash
+        run: |
+          node tools/teste_visual_v94.js "$BUILD_DIR"
+          (cd "$BUILD_DIR" && node tools/teste_html_sintaxe.js)
       - name: Confirmar versão final 3.6.5 após patch V87
         shell: bash
         run: |
@@ -659,12 +668,14 @@ jobs:
           grep -q 'window.rimaSetExerciseHintsV79' "$HTML"
           grep -q 'rimalab-live-stage-player-persistent-v93' "$HTML"
           grep -q 'window.rimaV93SyncPlayer=apply' "$HTML"
+          grep -q 'rimalab-v94-interaction-visibility-word-wrap' "$HTML"
+          grep -q "const selectedTrack=!!(window.ZS&&window.ZS.k==='lib'&&String(window.ZS.key||'').trim());" "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
           grep -q 'window.rimaV47SyncFavoriteDownloads' "$HTML"
           grep -q 'api(k);syncFavoriteDownloads(k);setTimeout' "$HTML"
           test -s "$SEED"
           node -e 'const fs=require("fs"),j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")),c=j.catalogs||j;for(const [k,n] of Object.entries({"Boom bap":88,"Trap":77,"Drill":74})){const a=c[k];if(!Array.isArray(a)||a.length!==n||a.some(x=>!Array.isArray(x)||x.length<11||!x[0]||!x[1]||!x[4]||x[5]!==k))process.exit(1)}' "$SEED"
-          echo "AUDIT_BUILD_READY: V91 landscape, V92 rhyme hints, V93 persistent live player, Favorites downloads and seed 88/77/74 verified."
+          echo "AUDIT_BUILD_READY: V91 landscape, V92 rhyme hints, V93/V94 persistent live player, hidden-list hit-testing, long-copy wrapping, Favorites downloads and seed 88/77/74 verified."
       - name: Instalar Playwright e Chromium para simulação das 30 MCs
         id: playwright_install
         if: ${{ always() && env.BUILD_DIR != '' && steps.audit_ready.conclusion == 'success' }}
@@ -755,6 +766,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v92.js" "$GITHUB_WORKSPACE/review/teste_visual_v92.js"
           cp "$GITHUB_WORKSPACE/tools/patch_visual_v93.py" "$GITHUB_WORKSPACE/review/patch_visual_v93.py"
           cp "$GITHUB_WORKSPACE/tools/teste_visual_v93.js" "$GITHUB_WORKSPACE/review/teste_visual_v93.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_visual_v94.py" "$GITHUB_WORKSPACE/review/patch_visual_v94.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_visual_v94.js" "$GITHUB_WORKSPACE/review/teste_visual_v94.js"
           mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
           cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
           if [ -n "$BUILD_DIR" ]; then

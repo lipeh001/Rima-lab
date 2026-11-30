@@ -213,6 +213,11 @@ async function inspectVisual(page, label) {
       nav: navRect,
       playerVisible: playerVisible,
       wordOverflow: wordOverflow,
+      wordScrollWidth: word ? word.scrollWidth : null,
+      wordClientWidth: word ? word.clientWidth : null,
+      wordWrapClass: word ? String(word.className || '') : '',
+      wordFontSize: word ? getComputedStyle(word).fontSize : '',
+      wordWhiteSpace: word ? getComputedStyle(word).whiteSpace : '',
       stagePlayerOverlap: stagePlayerOverlap,
       playerNavOverlap: playerNavOverlap,
       playerTitle: playerTitle ? String(playerTitle.textContent || '').replace(/\s+/g, ' ').trim() : '',
@@ -418,6 +423,90 @@ async function waitForSavedButton(page, rowIndex, rootSelector, startTime, label
   return { busySeen: busySeen, latencyMs: latency };
 }
 
+async function diagnoseInteractionFailure(page, error) {
+  const message = String(error && error.message || error);
+  if (!/locator\.click: Timeout|waiting for locator/.test(message)) return null;
+  const selectors = Array.from(message.matchAll(/locator\('([^']+)'\)/g)).map(match => match[1]);
+  if (!selectors.length) return null;
+  let selector = selectors[selectors.length - 1];
+  if (selectors.length > 1 && selectors[0] === '#pbar' && selector === '#pwsh') selector = '#pbar #pwsh';
+  try {
+    return await page.evaluate((targetSelector) => {
+      let target = null;
+      try { target = document.querySelector(targetSelector); } catch (_) {}
+      const rect = (element) => {
+        if (!element) return null;
+        const r = element.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+      };
+      const visible = (element) => {
+        if (!element) return false;
+        const style = getComputedStyle(element), r = element.getBoundingClientRect();
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          Number(style.opacity) !== 0 && r.width > 0 && r.height > 0;
+      };
+      const targetRect = rect(target);
+      const hit = targetRect ? document.elementFromPoint(
+        targetRect.x + targetRect.width / 2,
+        targetRect.y + targetRect.height / 2
+      ) : null;
+      const hitHiddenList = hit && hit.closest ? hit.closest('.bsl[hidden]') : null;
+      const setup = document.getElementById('train-step-2');
+      const live = document.getElementById('lv');
+      const state = window.ZS || {};
+      const liveStage = !!(live && !live.hidden && (!setup || setup.hidden) &&
+        !document.body.classList.contains('pv'));
+      const selectedTrack = state.k === 'lib' && !!String(state.key || '').trim();
+      const style = target ? getComputedStyle(target) : null;
+      const player = document.getElementById('pbar');
+      const playerStyle = player ? getComputedStyle(player) : null;
+      const playerRect = rect(player);
+      const targetVisible = visible(target);
+      const targetHit = !!(target && hit && (hit === target || target.contains(hit)));
+      const expectedPlayerButHidden = /#pwsh/.test(targetSelector) && liveStage && selectedTrack && !targetVisible;
+      const targetObscured = !!(target && targetVisible && hit && !targetHit);
+      return {
+        selector: targetSelector,
+        targetExists: !!target,
+        targetVisible: targetVisible,
+        targetRect: targetRect,
+        targetDisplay: style ? style.display : '',
+        targetVisibility: style ? style.visibility : '',
+        targetOpacity: style ? style.opacity : '',
+        targetPointerEvents: style ? style.pointerEvents : '',
+        hitTarget: hit ? {
+          tag: hit.tagName,
+          id: hit.id || '',
+          className: typeof hit.className === 'string' ? hit.className : '',
+          hidden: !!hit.hidden
+        } : null,
+        targetHit: targetHit,
+        hiddenListBlocker: hitHiddenList ? {
+          tag: hitHiddenList.tagName,
+          id: hitHiddenList.id || '',
+          display: getComputedStyle(hitHiddenList).display,
+          visibility: getComputedStyle(hitHiddenList).visibility,
+          pointerEvents: getComputedStyle(hitHiddenList).pointerEvents
+        } : null,
+        bodyClass: document.body.className,
+        liveStage: liveStage,
+        selectedTrack: selectedTrack,
+        selectedKey: String(state.key || ''),
+        selectedCategory: String(state.s || ''),
+        player: player ? {
+          display: playerStyle.display,
+          visibility: playerStyle.visibility,
+          rect: playerRect
+        } : null,
+        expectedPlayerButHidden: expectedPlayerButHidden,
+        targetObscured: targetObscured
+      };
+    }, selector);
+  } catch (diagnosticError) {
+    return { selector: selector, diagnosticError: String(diagnosticError && diagnosticError.message || diagnosticError) };
+  }
+}
+
 async function runPersona(browser, bot, globalCounters) {
   const wide = bot % 2 === 0;
   const viewport = wide ? { width: 852, height: 393 } : { width: 393, height: 852 };
@@ -454,6 +543,7 @@ async function runPersona(browser, bot, globalCounters) {
     simulatorFailures: simulatorFailures,
     appFailures: appFailures,
     testHarnessFailures: testHarnessFailures,
+    interactionDiagnostics: null,
     ok: false
   };
   page.on('pageerror', error => errors.push({ type: 'pageerror', message: String(error) }));
@@ -956,7 +1046,18 @@ async function runPersona(browser, bot, globalCounters) {
     persona.ok = false;
     persona.failure = String(error && error.message || error);
     persona.failureDetails = message.slice(0, 5000);
-    if (error && error.auditCategory === 'visual') {
+    const interactionDiagnostic = await diagnoseInteractionFailure(page, error).catch(() => null);
+    if (interactionDiagnostic) persona.interactionDiagnostics = interactionDiagnostic;
+    const interactionAppDefect = !!(interactionDiagnostic &&
+      (interactionDiagnostic.expectedPlayerButHidden || interactionDiagnostic.targetObscured));
+    if (interactionAppDefect) {
+      const reason = interactionDiagnostic.expectedPlayerButHidden
+        ? 'player persistente oculto durante palco ao vivo com beat selecionado'
+        : 'controle visível interceptado por outro elemento na área de toque';
+      persona.failure = 'APP_DEFECT:INTERACTION: ' + reason;
+      persona.failureType = 'app-defect';
+      appFailures.push(persona.failure + ' ' + JSON.stringify(interactionDiagnostic).slice(0, 2200));
+    } else if (error && error.auditCategory === 'visual') {
       persona.failureType = 'visual-defect';
       if (Array.isArray(error.visualDefects)) visualDefects.push(...error.visualDefects);
       if (error.visualSnapshot) visual.push(error.visualSnapshot);
