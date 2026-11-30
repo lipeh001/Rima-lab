@@ -565,3 +565,14 @@ html = html.replace('animation:rl-stage-glow .72s ease-out!important', 'animatio
 html_path.write_text(html, encoding="utf-8")
 
 print("RUNTIME_PATCH_OK: voltar à esquerda, R único ampliado, calibração acústica otimizada e pulso de palco alinhado.")
+
+# 17) Sincroniza imediatamente o feedback de download no seletor de Favoritos.
+html = replace_once(
+    html,
+    "function downloadFavorite(key){const k=String(key||''),api=window.rimaDownloadByKey;if(typeof api!=='function')return;api(k);setTimeout(()=>syncFavoriteDownloads(k),80)}",
+    "function downloadFavorite(key){const k=String(key||''),api=window.rimaDownloadByKey;if(typeof api!=='function')return;api(k);syncFavoriteDownloads(k);requestAnimationFrame(()=>syncFavoriteDownloads(k));setTimeout(()=>syncFavoriteDownloads(k),80)}",
+    "feedback busy imediato na lista de Favoritos"
+)
+html_path.write_text(html, encoding="utf-8")
+print("RUNTIME_PATCH_OK: download de Favoritos renderiza busy e status sem esperar a conclusão.")
+
