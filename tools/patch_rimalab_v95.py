@@ -60,6 +60,12 @@ once("if(!e||!stage||!stage.clientWidth)return;\n  const text=(e.textContent||''
      "if(!e||!stage||!stage.clientWidth)return;\n  if(e.classList.contains('rima-v95-word-content')){e.style.removeProperty('font-size');return;}\n  const text=(e.textContent||'').trim();",
      "word-fit observer transient resize")
 
+# Never snap the detected downbeat backwards to an earlier grid beat. The previous
+# nearest-beat rule could start 3-2-1 before the first audible transient by up to 0.45 beat.
+once("const q=td/br,k4=Math.round(q/4)*4,k1=Math.round(q),k=Math.abs(q-k4)<=.6?k4:k1;if(k>=1&&Math.abs(q-k)<=.45)td=k*br",
+     "const q=td/br,k=Math.ceil(q-0.02);if(k>=1&&k-q<=.52)td=k*br",
+     "downbeat snap must not move countdown before detected onset")
+
 # Keep the player's visibility deterministic; no audio-playing transition is required
 # to keep the controls mounted once the live stage has a selected library track.
 old_final = "const finalFail=()=>{if(my!=zTok)return;ZS.loadingAudio=0;if(fall)fall();zMsg('Esse beat não abriu. Escolha outra faixa.');try{zBarUI()}catch(e){}};"
