@@ -43,6 +43,17 @@ css=r'''<style id="rimalab-horizontal-stage-word-and-orientation-restore-v87">
   if(bq){const list=bq.querySelector('.bsl:not([hidden])');clean(list);if(list)list.querySelectorAll('.bi').forEach(el=>clean(el))}
  }
  function check(){if(mq&&mq.matches&&body.classList.contains('pl')&&!body.classList.contains('pv'))return;restore()}
+ // The landscape runtime hides setup steps with inline !important styles.
+ // Leaving the live stage while still in landscape must restore them immediately,
+ // even when no resize/orientation event occurs after the user taps Back.
+ if(lv&&window.MutationObserver){
+  let wasHidden=lv.hidden;
+  new MutationObserver(()=>{
+   const hidden=lv.hidden;
+   if(!wasHidden&&hidden)requestAnimationFrame(()=>{restore();});
+   wasHidden=hidden;
+  }).observe(lv,{attributes:true,attributeFilter:['hidden']});
+ }
  window.addEventListener('resize',check,{passive:true});window.addEventListener('orientationchange',check,{passive:true});window.addEventListener('pageshow',check,{passive:true});
  if(mq&&mq.addEventListener)mq.addEventListener('change',check);check();
 })();
