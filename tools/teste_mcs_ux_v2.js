@@ -383,6 +383,13 @@ async function verifyLandscapeHitTargets(page, category, originalViewport, actio
   await waitFor(page, name => !!window.ZS && window.ZS.s === name && document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, otherCategory, 'landscape-category-hit-confirmed', 8000);
   await page.locator('#bq .row .tag.chip').filter({ hasText: category }).first().click({ timeout: 7000 });
   await waitFor(page, name => !!window.ZS && window.ZS.s === name && document.querySelectorAll('#bq .bsl .bi .mc').length >= 3, category, 'landscape-category-restored', 8000);
+  const listScroll = await page.locator('#bq .bsl:not([hidden])').first().evaluate(el => {
+    const before=el.scrollTop,max=Math.max(0,el.scrollHeight-el.clientHeight);
+    el.scrollTop=Math.min(max,Math.max(1,Math.floor(max/2)));
+    return {before,after:el.scrollTop,max,clientHeight:el.clientHeight,scrollHeight:el.scrollHeight};
+  });
+  assertOk(listScroll.max>8 && listScroll.after>listScroll.before, 'Landscape: lista de beats não rola verticalmente dentro do seletor. '+JSON.stringify(listScroll));
+  actions.push({ action: 'landscape:list-scroll', result: 'passed', geometry: listScroll });
   actions.push({ action: 'landscape:hit-targets-v89-v90', result: 'passed', hintHit: snapshot.hintHit, categoryHit: snapshot.categoryHit });
   actions.push({ action: 'landscape:selector-columns-isolated', result: 'passed', geometry: snapshot });
   visual.push(Object.assign({ label: 'landscape-v89-v90-hit-targets' }, snapshot));
@@ -801,6 +808,17 @@ async function runPersona(browser, bot, globalCounters) {
     await settleLayout(page);
     const stageVisual = await inspectVisual(page, 'live-stage-before-rotation');
     visual.push(stageVisual);
+    await waitFor(page, () => {
+      const t=String(document.querySelector('#cb')?.textContent||'').trim();
+      return t.length>3 && !/^\\d+$/.test(t) && t!=='🎧';
+    }, null, 'first-exercise-word-visible', 12000);
+    const wordScale = await page.evaluate(async () => {
+      const el=document.querySelector('#cb');const sizes=[];
+      for(let i=0;i<8;i++){await new Promise(requestAnimationFrame);sizes.push(parseFloat(getComputedStyle(el).fontSize)||0)}
+      return {sizes,min:Math.min(...sizes),max:Math.max(...sizes),inline:el.style.fontSize,stable:Math.max(...sizes)-Math.min(...sizes)<=1.5};
+    });
+    assertOk(wordScale.stable, 'APP_DEFECT: palavra muda de escala após a troca: '+JSON.stringify(wordScale));
+    actions.push({ action: 'stage:word-scale-stable', result: 'passed', geometry: wordScale });
     await capture(page, bot, 'stage', persona);
     const nextViewport = wide ? { width: 393, height: 852 } : { width: 852, height: 393 };
     await page.setViewportSize(nextViewport);
@@ -912,6 +930,15 @@ async function runPersona(browser, bot, globalCounters) {
     const stageRowCount = await page.locator('#bq .bsl .bi').count();
     await selectTrack(page, '#bq', Math.min(2, stageRowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
     actions.push({ action: 'playlist:category-queue-start', result: 'selected', category: category });
+    const failedCategoryKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
+    const failedCategoryTitle = await page.locator('#pwn').innerText();
+    await page.evaluate(key => window.__auditNative.failAudioKeys.push(String(key)), failedCategoryKey);
+    await page.locator('#bq .bsl .bi .mc.on').first().click({ timeout: 7000 });
+    await page.waitForFunction(key => !!window.ZS && String(window.ZS.key || '') !== String(key), failedCategoryKey, { timeout: 12000 });
+    const recoveredCategoryKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
+    assertOk(recoveredCategoryKey !== failedCategoryKey && String(window.ZS.s||'') === category,
+      'Falha de áudio não avançou para outra faixa da mesma categoria: '+recoveredCategoryKey);
+    actions.push({ action: 'playlist:failed-category-auto-skip', result: 'passed', failedKey: failedCategoryKey, failedTitle: cleanText(failedCategoryTitle), recoveredKey: recoveredCategoryKey });
     await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 }).catch(async error => {
       const diagnostic = await page.evaluate(() => ({ bodyClass: document.body.className, playerDisplay: getComputedStyle(document.querySelector('#pbar')).display, playerRect: (() => { const r=document.querySelector('#pbar').getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(), playing: typeof play !== 'undefined' ? !!play : null, playerPlaying: typeof zPL !== 'undefined' ? !!zPL : null, currentTrack: window.ZS ? {key:ZS.key,name:ZS.name,category:ZS.s} : null }));
       throw new Error('APP_DEFECT:PLAYER_CATEGORY_QUEUE: player oculto após selecionar a fila da categoria. Diagnóstico: ' + JSON.stringify(diagnostic) + '; ' + String(error.message || error));
@@ -1172,6 +1199,9 @@ async function runPersona(browser, bot, globalCounters) {
       favoriteRemovalSyncedToSetup: personas.filter(p => p.actions.some(a => a.action === 'favorites:stage-removal-synced-to-setup')).length,
       landscapeHitTargets: personas.filter(p => p.actions.some(a => a.action === 'landscape:hit-targets-v89-v90')).length,
       landscapeSelectorIsolation: personas.filter(p => p.actions.some(a => a.action === 'landscape:selector-columns-isolated')).length,
+      landscapeListScroll: personas.filter(p => p.actions.some(a => a.action === 'landscape:list-scroll')).length,
+      stageWordScaleStable: personas.filter(p => p.actions.some(a => a.action === 'stage:word-scale-stable')).length,
+      failedCategoryAutoSkip: personas.filter(p => p.actions.some(a => a.action === 'playlist:failed-category-auto-skip')).length,
       stageBack: personas.filter(p => p.actions.some(a => a.action === 'navigation:stage-back')).length,
       aulasLessonToDrill: personas.filter(p => p.actions.some(a => a.action === 'aulas:lesson-to-live-drill')).length,
       aulasReturn: personas.filter(p => p.actions.some(a => a.action === 'aulas:live-drill-return')).length,
