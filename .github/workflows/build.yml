@@ -179,6 +179,7 @@ jobs:
           node tools/fix_tela_treino.js "$HTML_FILE"
           python3 tools/patch_runtime.py "$BUILD_DIR"
       - name: Buscar catálogo ampliado de instrumentais reais (88 Boom bap, 77 Trap, 74 Drill)
+        if: false # UX audit uses the preserved validated 3.6.4 catalog fallback; no live Jamendo dependency
         shell: bash
         run: |
           for attempt in 1 2 3 4; do
