@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import sys
+import re
 
 root = Path(sys.argv[1]).resolve()
 html_path = root / "app/src/main/assets/rima-lab.html"
@@ -79,11 +80,11 @@ once("const timer=setTimeout(()=>{if(!settled){settled=true;delete ZWAIT[k];rej(
 once("const timer=setTimeout(()=>finish(reject,new Error('tempo excedido ao recuperar beat salvo')),32000);",
      "const timer=setTimeout(()=>finish(reject,new Error('tempo excedido ao recuperar beat salvo')),6000);",
      "native saved retry timeout")
-once("const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),10000));",
-     "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),12000));",
+once("const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),35000));",
+     "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),10000));",
      "audio load timeout")
-once("const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),6000));",
-     "const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),8000));",
+once("const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),35000));",
+     "const retryTimeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de recuperação excedido')),6000));"
      "saved recovery timeout")
 
 # Expose a bounded queue-aware skip. Favorites queues contain favorites only; category
