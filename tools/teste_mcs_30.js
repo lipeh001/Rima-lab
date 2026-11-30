@@ -8,6 +8,13 @@ function usableControl(visible,enabled){return visible&&enabled;}
 assert.strictEqual(personaPassed([]),true);assert.strictEqual(personaPassed(['simulated pageerror']),false);
 assert.strictEqual(usableControl(true,true),true);assert.strictEqual(usableControl(false,true),false);assert.strictEqual(usableControl(true,false),false);
 const root=path.resolve(process.argv[2]||'.');
+const failDir=path.join(root,'mc-persona-screenshots');
+fs.rmSync(failDir,{recursive:true,force:true});
+fs.mkdirSync(failDir,{recursive:true});
+async function saveFailure(page,bot){
+ const file=path.join(failDir,'persona-'+String(bot).padStart(2,'0')+'-failure.png');
+ try{await page.screenshot({path:file,fullPage:true});return file;}catch(e){return null;}
+}
 const html=fs.readFileSync(path.join(root,'app/src/main/assets/rima-lab.html'),'utf8');
 const errors=[],results=[],seed=0x51a7c0de; let rngState=seed; const rnd=()=>{rngState=(rngState*1664525+1013904223)>>>0;return rngState/4294967296};
 const shim=String.raw`<script>(()=> {
@@ -230,15 +237,22 @@ const shim=String.raw`<script>(()=> {
     personaActions.push('navigation:return-to-treino');
    }
    const personaOk=personaPassed(localErrors);
-   if(!personaOk)errors.push({bot,errors:localErrors});
-   results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:personaOk});
+   let screenshot=null;
+   if(!personaOk){
+    screenshot=await saveFailure(page,bot);
+    errors.push({bot,errors:localErrors,stack:null,lastAction:personaActions[personaActions.length-1]||null,screenshot});
+   }
+   results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,selected:true,stageOpened:true,errors:localErrors.length,ok:personaOk,screenshot});
    if(personaOk)console.log('PERSONA_OK '+bot+'/50 '+JSON.stringify({viewport:wide?'landscape':'portrait',mode:modeName,category,actions:personaActions}));
-   else console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:localErrors,actions:personaActions}));
+   else console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,error:localErrors,lastAction:personaActions[personaActions.length-1]||null,screenshot,actions:personaActions}));
    }catch(e){
     const message=String(e&&e.message||e);
-    errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,actions:personaActions});
-    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,error:message,ok:false});
-    console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,actions:personaActions}));
+    const stack=String(e&&e.stack||e);
+    const lastAction=personaActions[personaActions.length-1]||null;
+    const screenshot=await saveFailure(page,bot);
+    errors.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,error:message,stack,lastAction,screenshot,actions:personaActions});
+    results.push({bot,viewport:wide?'landscape':'portrait',category,mode:modeName,actions:personaActions,error:message,stack,lastAction,screenshot,ok:false});
+    console.error('PERSONA_FAIL '+JSON.stringify({bot,viewport:wide?'landscape':'portrait',category,mode:Name,error:message,stack,lastAction,screenshot,actions:personaActions}));
    }finally{await page.close().catch(()=>{});}
   }
  } finally {await browser.close();}
