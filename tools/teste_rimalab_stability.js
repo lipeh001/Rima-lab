@@ -22,6 +22,7 @@ ok(html.includes('.rima-v95-word-content .rima-curve-char{\n display:inline!impo
 ok(html.includes('transform:none!important;animation:none!important;'), 'animação/tamanho transitório de glifos deve ser neutralizado');
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
 ok(html.includes('window.rimaV41PrefetchNext=prefetchNext;'), 'próxima faixa deve ser pré-carregada pela fila ativa');
+ok(html.includes("ZDS[key]==='busy'"), 'prefetch deve respeitar salvamento offline em andamento');
 ok(html.includes('window.rimaPreloadTrack(key,source)'), 'pré-carregamento deve usar somente a faixa candidata da fila');
 ok(html.includes("if(queueKind==='category'&&item.cat!==ZS.s)continue;"), 'pré-carregamento nunca deve atravessar Boom bap, Trap ou Drill');
 ok(html.includes('RimaNative.baixar(k,src,0)'), 'pré-carregamento não pode salvar permanentemente nem alterar Favoritos');
