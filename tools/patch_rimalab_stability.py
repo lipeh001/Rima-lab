@@ -331,7 +331,7 @@ replace_once(
 # Responsive fit for wrapped phrases. V96's generic 46px cap can dominate short-but-wrapped
 # challenge prompts, while V95's long-word rule can be overridden by the landscape shell.
 # Keep the display type, but choose a size from the actual available viewport dimension.
-const marker = "rimalab-stage-wrap-responsive-fit-v97";
+marker = "rimalab-stage-wrap-responsive-fit-v97"
 if (!html.includes(marker)) {
     const responsive_fit = r'''<style id="rimalab-stage-wrap-responsive-fit-v97">
 #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long),
