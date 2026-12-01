@@ -25,6 +25,10 @@ ok(html.includes('rimalab-plain-long-stage-copy'), 'texto longo precisa do rende
 ok(html.includes("target.textContent=raw;"), 'frases longas devem abandonar spans por caractere para quebrar linhas');
 ok(html.includes("white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;"), 'frases longas precisam poder quebrar dentro do palco');
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
+ok(!html.includes("font-size:clamp(28px,7vh,56px)!important;"), 'V91 CSS não pode impor escala concorrente');
+ok(!html.includes("set(cb,'font-size','clamp(28px,7vh,56px)');"), 'V91 não pode sobrescrever a escala inline');
+ok(html.includes("if(raw.length<18){"), 'renderizador deve restaurar o modo normal para palavras curtas');
+ok(html.includes("cb.classList.remove('rima-v79-word-wrap','rima-v79-very-long');"), 'classes de frase longa não podem vazar para a próxima palavra');
 ok(html.includes('window.rimaV41PrefetchNext=prefetchNext;'), 'próxima faixa deve ser pré-carregada pela fila ativa');
 ok(html.includes("ZDS[key]==='busy'"), 'prefetch deve respeitar salvamento offline em andamento');
 ok(html.includes('window.rimaPreloadTrack(key,source)'), 'pré-carregamento deve usar somente a faixa candidata da fila');
