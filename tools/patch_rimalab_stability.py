@@ -65,6 +65,48 @@ new_queue = """ function advanceFailedTrack(key){
  }"""
 replace_once(old_queue, new_queue, "recuperação limitada à fila ativa")
 
+prefetch_queue = """ function prefetchNext(){
+  if(!queue||queue.length<2||!ZS||ZS.k!=='lib'||ZS.rep==='one')return false;
+  const currentKey=String(ZS.key||'');
+  if(queueKind==='favorites'){
+   const saved=new Set(readFav());
+   const current=queue.find(t=>t.key===currentKey);
+   queue=queue.filter(t=>saved.has(t.key)||t.key===currentKey);
+   qIndex=queue.findIndex(t=>t.key===currentKey);
+   if(qIndex<0&&current){queue.unshift(current);qIndex=0}
+  }
+  if(!queue.length||qIndex<0)return false;
+  let candidate=null;
+  for(let step=1;step<queue.length;step++){
+   let index=qIndex+step;
+   if(index>=queue.length){
+    if(ZS.rep!=='all')break;
+    index%=queue.length;
+   }
+   const item=queue[index];
+   if(!item||item.key===currentKey||failedQueueKeys.has(item.key))continue;
+   if(queueKind==='favorites'&&!readFav().includes(item.key))continue;
+   candidate=item;break;
+  }
+  if(!candidate)return false;
+  const key=String(candidate.key||''),x=candidate.x;
+  if(!key||!x||ZLOCAL.has(key)||ZDL[key]||
+     (window.RIMA_PRELOADED&&window.RIMA_PRELOADED.has(key))||
+     (window.RIMA_PRELOAD_WAIT&&window.RIMA_PRELOAD_WAIT.has(key)))return false;
+  const source=(x[10]===true&&x[9])?String(x[9]):String(x[0]||'');
+  if(!source||source.startsWith('rima-generated://'))return false;
+  try{return !!(window.rimaPreloadTrack&&window.rimaPreloadTrack(key,source))}
+  catch(_){return false}
+ }
+ window.rimaV41PrefetchNext=prefetchNext;
+"""
+replace_once(
+    " window.rimaV41AdvanceFailedTrack=advanceFailedTrack;",
+    prefetch_queue + " window.rimaV41AdvanceFailedTrack=advanceFailedTrack;",
+    "pré-carregamento da próxima faixa da fila ativa"
+)
+
+
 # A failed download should not leave the user waiting on long network timeouts.
 replace_once(
     "const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo de carregamento excedido')),10000));",
@@ -80,6 +122,21 @@ replace_once(
     "finish(reject,new Error('tempo excedido ao recuperar beat salvo')),6000);",
     "finish(reject,new Error('tempo excedido ao recuperar beat salvo')),4000);",
     "timeout da recuperação local"
+)
+
+replace_once(
+    "return saved?go().catch(()=>pull()):pull()}",
+    """const preload=window.RIMA_PRELOAD_WAIT&&window.RIMA_PRELOAD_WAIT.get(k);
+const readLocal=()=>go().then(ab=>{if(!ab||ab.byteLength<128)throw new Error('arquivo local incompleto');return ab});
+if(saved||(window.RIMA_PRELOADED&&window.RIMA_PRELOADED.has(k)))return readLocal().catch(()=>pull());
+if(preload)return preload.promise.then(readLocal).catch(()=>pull());
+return pull()}""",
+    "reutilização do próximo beat pré-carregado"
+)
+replace_once(
+    "a.onplaying=()=>zSetPL(1);",
+    "a.onplaying=()=>{zSetPL(1);try{if(window.rimaV41PrefetchNext)window.rimaV41PrefetchNext()}catch(e){}};",
+    "início do pré-carregamento depois do primeiro áudio"
 )
 
 # Stable text layout: glyphs must be inline so long words can wrap; disable per-glyph
@@ -125,6 +182,52 @@ if marker not in html:
     if "</body>" not in html:
         raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente")
     html = html.replace("</body>", css + "\n</body>", 1)
+
+
+# Preload only the next track in the active Favorites/category queue while the current beat plays.
+if "rimalab-next-track-prefetch" not in html:
+    prefetch_script = r'''<script id="rimalab-next-track-prefetch">
+(function(){
+ 'use strict';
+ const pending=window.RIMA_PRELOAD_WAIT=window.RIMA_PRELOAD_WAIT||new Map();
+ const ready=window.RIMA_PRELOADED=window.RIMA_PRELOADED||new Set();
+ window.rimaPreloadTrack=function(key,source){
+  const k=String(key||''),src=String(source||'');
+  if(!k||!src||src.indexOf('rima-generated://')===0||
+     !(window.RimaNative&&typeof RimaNative.baixar==='function'))return Promise.resolve(false);
+  if(ready.has(k))return Promise.resolve(true);
+  if(pending.has(k))return pending.get(k).promise;
+  if(pending.size>=1)return Promise.resolve(false);
+  let resolve,reject;
+  const promise=new Promise((yes,no)=>{resolve=yes;reject=no});
+  const entry={promise,resolve,reject,timer:null};
+  entry.timer=setTimeout(()=>{
+   if(pending.get(k)!==entry)return;
+   pending.delete(k);reject(new Error('prefetch excedeu o tempo limite'));
+  },7500);
+  pending.set(k,entry);
+  try{RimaNative.baixar(k,src,0)}
+  catch(e){pending.delete(k);clearTimeout(entry.timer);reject(e)}
+  return promise;
+ };
+ const previous=window.__dl;
+ window.__dl=function(key,status,permission){
+  const k=String(key||''),entry=pending.get(k);
+  if(entry&&Number(permission)===0){
+   pending.delete(k);clearTimeout(entry.timer);
+   if(status==='ok'){
+    ready.add(k);
+    while(ready.size>8)ready.delete(ready.values().next().value);
+    entry.resolve(true);
+   }else entry.reject(new Error('prefetch do próximo beat falhou'));
+  }
+  if(typeof previous==='function')return previous.apply(this,arguments);
+ };
+})();
+</script>'''
+    if "</body>" not in html:
+        raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para prefetch")
+    html = html.replace("</body>", prefetch_script + "\n</body>", 1)
 
 html_path.write_text(html, encoding="utf-8")
 print("RIMALAB_STABILITY_OK: auto-skip com a chave correta e somente na fila ativa; timeouts reduzidos; texto longo com quebra real e escala estável.")
