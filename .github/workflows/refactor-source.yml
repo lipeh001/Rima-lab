@@ -60,6 +60,7 @@ jobs:
             "$GITHUB_WORKSPACE" \
             "$RUNNER_TEMP/rimalab-source/rimalab_current" \
             "$GITHUB_WORKSPACE/tools/teste_mcs_30.js"
+          ln -s "$RUNNER_TEMP/rimalab-tools/node_modules" "$GITHUB_WORKSPACE/node_modules"
           printf '\nout/\n' >> .gitignore
           node tools/format_inline_blocks.mjs app/src/main/assets/rima-lab.html
           "$RUNNER_TEMP/rimalab-tools/node_modules/.bin/prettier" --write \
