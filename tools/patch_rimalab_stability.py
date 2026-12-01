@@ -65,6 +65,19 @@ new_queue = """ function advanceFailedTrack(key){
  }"""
 replace_once(old_queue, new_queue, "recuperação limitada à fila ativa")
 
+# V91 was reapplying an inline !important font-size on every landscape layout pass,
+# racing with the measured fit routine and causing 21.6px/28px oscillation.
+replace_once(
+    "font-size:clamp(28px,7vh,56px)!important;",
+    "/* Word size is owned by V96 and fitMain, not by the landscape shell. */",
+    "regra CSS de escala do V91"
+)
+replace_once(
+    "set(cb,'font-size','clamp(28px,7vh,56px)');",
+    "/* V96 and fitMain own word sizing; avoid an inline !important race. */",
+    "proprietário inline de escala do V91"
+)
+
 prefetch_queue = """ function prefetchNext(){
   if(!queue||queue.length<2||!ZS||ZS.k!=='lib'||ZS.rep==='one')return false;
   const currentKey=String(ZS.key||'');
@@ -262,10 +275,15 @@ if "rimalab-plain-long-stage-copy" not in html:
  let queued=false;
  function apply(){
   const raw=String(cb.textContent||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
-  if(!raw||raw.length<18)return;
-  cb.classList.add('rima-v95-word-content','rima-v79-word-wrap','rima-v79-very-long');
+  if(!raw)return;
   const target=cb.querySelector(':scope > .rima-v79-stage-copy')||
                cb.querySelector(':scope > .rima-challenge-copy')||cb;
+  if(raw.length<18){
+   cb.classList.remove('rima-v79-word-wrap','rima-v79-very-long');
+   if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;
+   return;
+  }
+  cb.classList.add('rima-v95-word-content','rima-v79-word-wrap','rima-v79-very-long');
   if(target.dataset.rimaPlainFlow===raw)return;
   target.textContent=raw;
   target.dataset.rimaPlainFlow=raw;
