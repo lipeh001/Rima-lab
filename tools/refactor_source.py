@@ -32,10 +32,10 @@ if repo.exists():
     for child in list(repo.iterdir()):
         if child.name in {".git", ".github", "tools"}:
             continue
-        if child.is_dir():
-            shutil.rmtree(child)
-        else:
+        if child.is_symlink() or child.is_file():
             child.unlink()
+        elif child.is_dir():
+            shutil.rmtree(child)
 
 for child in list(source.iterdir()):
     if child.name in {
