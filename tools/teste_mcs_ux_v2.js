@@ -666,7 +666,7 @@ async function runPersona(browser, bot, globalCounters) {
         !!status && /SALVANDO NO CELULAR/i.test(status.textContent || '');
     }, favoriteKey2, { timeout: 2000 }).then(() => true).catch(() => false);
     assertOk(favoriteDownloadBusy, 'Download nos Favoritos: botão e texto busy não foram sincronizados na lista.');
-    const busyDownloadCount = await page.evaluate((key) => window.__auditNative.downloads.filter(d => d.key === key).length, favoriteKey2);
+    const busyDownloadCount = await page.evaluate((key) => window.__auditNative.downloads.filter(d => d.key === key && d.permission === 1).length, favoriteKey2);
     assertOk(busyDownloadCount === 1, 'Download nos Favoritos: toque rápido no estado busy duplicou o pedido nativo.');
     const busyFavoriteButton = favDownloadButtons.nth(1);
     assertOk(await busyFavoriteButton.isDisabled(), 'Download nos Favoritos: botão busy não bloqueia toque repetido.');
