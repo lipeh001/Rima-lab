@@ -953,7 +953,13 @@ async function runPersona(browser, bot, globalCounters) {
     actions.push({ action: 'playlist:category-queue-start', result: 'selected', category: category });
     const failedCategoryKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
     const failedCategoryTitle = await page.locator('#pwn').innerText();
-    await page.evaluate(key => window.__auditNative.failAudioKeys.push(String(key)), failedCategoryKey);
+    // A prefetch can complete during the category player's startup. Wait for that request,
+    // then clear only the temporary cache flag so this failure injection forces a new read.
+    await page.waitForFunction(key => !window.RIMA_PRELOAD_WAIT || !window.RIMA_PRELOAD_WAIT.has(String(key)), failedCategoryKey, { timeout: 8500 });
+    await page.evaluate(key => {
+      window.__auditNative.failAudioKeys.push(String(key));
+      try { if (window.RIMA_PRELOADED) window.RIMA_PRELOADED.delete(String(key)); } catch (e) {}
+    }, failedCategoryKey);
     const categoryRecoveryStarted=Date.now();
     await page.locator('#bq .bsl .bi .mc.on').first().click({ timeout: 7000 });
     await page.waitForFunction(key => !!window.ZS && String(window.ZS.key || '') !== String(key), failedCategoryKey, { timeout: 12000 });
