@@ -966,7 +966,8 @@ async function runPersona(browser, bot, globalCounters) {
     const recoveredCategoryKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
     const categoryRecoveryLatencyMs=Date.now()-categoryRecoveryStarted;
     assertOk(categoryRecoveryLatencyMs<=3000, 'Recuperação de beat da categoria demorou '+categoryRecoveryLatencyMs+'ms.');
-    assertOk(recoveredCategoryKey !== failedCategoryKey && String(window.ZS.s||'') === category,
+    const recoveredCategoryName = await page.evaluate(() => String(window.ZS && ZS.s || ''));
+    assertOk(recoveredCategoryKey !== failedCategoryKey && recoveredCategoryName === category,
       'Falha de áudio não avançou para outra faixa da mesma categoria: '+recoveredCategoryKey);
     actions.push({ action: 'playlist:failed-category-auto-skip', result: 'passed', failedKey: failedCategoryKey, failedTitle: cleanText(failedCategoryTitle), recoveredKey: recoveredCategoryKey, latencyMs: categoryRecoveryLatencyMs });
     await page.waitForFunction(() => document.querySelector('#pbar #pwsh')?.getAttribute('aria-label') === 'Aleatório nesta categoria' && document.querySelector('#pbar #pwsh').getBoundingClientRect().width > 0, null, { timeout: 7000 }).catch(async error => {
