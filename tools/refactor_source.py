@@ -85,10 +85,19 @@ const assets=path.join(root,'app/src/main/assets');
 const css=fs.readFileSync(path.join(assets,'rima-lab.css'),'utf8');
 const core=fs.readFileSync(path.join(assets,'rima-lab.js'),'utf8');
 const features=fs.readFileSync(path.join(assets,'rima-lab-features.js'),'utf8');
-html=html.replace(/<link\\\\b[^>]*href=["']rima-lab\\\\.css["'][^>]*>/i,'');
-html=html.replace('</head>','<style>'+css+'</style></head>');
-html=html.replace(/<script\\\\s+src=["']rima-lab\\\\.js["'][^>]*><\\\\/script>/i,'<script>'+core+'</script>');
-html=html.replace(/<script\\\\s+src=["']rima-lab-features\\\\.js["'][^>]*><\\\\/script>/i,'<script>'+features+'</script>');"""
+const cssStart=html.indexOf('<link rel="stylesheet" href="rima-lab.css"');
+if(cssStart<0)throw new Error('CSS externo ausente no HTML');
+const cssEnd=html.indexOf('>',cssStart);
+html=html.slice(0,cssStart)+html.slice(cssEnd+1);
+for(const [name,source] of [['rima-lab.js',core],['rima-lab-features.js',features]]){
+ const marker='<script src="'+name+'">';
+ const scriptStart=html.indexOf(marker);
+ if(scriptStart<0)throw new Error('Script externo ausente: '+name);
+ const scriptEnd=html.indexOf('</script>',scriptStart);
+ if(scriptEnd<0)throw new Error('Script externo sem fechamento: '+name);
+ html=html.slice(0,scriptStart)+'<script>'+source+'</script>'+html.slice(scriptEnd+9);
+}
+"""
 )
 if "const assets=" not in test:
     raise SystemExit("Não consegui adaptar o teste de jornadas para os novos assets")
