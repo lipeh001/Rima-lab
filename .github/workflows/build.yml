@@ -168,7 +168,7 @@ on:
       - 'tools/validated-catalog/**'
 concurrency:
   group: rimalab-audit-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   actions: read
@@ -691,6 +691,11 @@ jobs:
           grep -q 'rimalab-v94-interaction-visibility-word-wrap' "$HTML"
           grep -q 'rimalab-v95-player-queue-recovery-stable-word' "$HTML"
           grep -q 'rimalab-v96-stable-word-fit' "$HTML"
+          grep -q 'rimalab-stability-queue-and-word-layout' "$HTML"
+          grep -q 'rimalab-next-track-prefetch' "$HTML"
+          grep -q 'rimalab-plain-long-stage-copy' "$HTML"
+          grep -q 'window.rimaV41PrefetchNext=prefetchNext' "$HTML"
+          grep -q 'window.rimaV41AdvanceFailedTrack(ck)' "$HTML"
           grep -q 'window.rimaV41AdvanceFailedTrack=advanceFailedTrack' "$HTML"
           grep -q "const selectedTrack=!!(window.ZS&&window.ZS.k==='lib'&&String(window.ZS.key||'').trim());" "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
@@ -746,7 +751,7 @@ jobs:
               raise SystemExit(f"MC_30_INCOMPLETO: {mc.get('attempted')}/{mc.get('passed')}/{mc.get('failed')}")
           if mc.get("coverage", {}).get("orientationRoundTrip") != 50:
               raise SystemExit(f"MC_30_ROTATION_GAP: {mc.get('coverage')}")
-          if mc.get("errors") or mc.get("appFailureCount", 0) or mc.get("testHarnessFailureCount", 0):
+          if mc.get("errors") or mc.get("appFailureCount", 0) or mc.get("simulatorFailureCount", 0) or mc.get("testHarnessFailureCount", 0):
               raise SystemExit(f"MC_30_FAILURES: {mc.get('errors')}")
           if len(mc.get("personas", [])) != 50 or any(not p.get("ok") for p in mc["personas"]):
               raise SystemExit("MC_30_PERSONAS_NAO_PASSARAM_50_50")
@@ -796,6 +801,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_rimalab_v95.js" "$GITHUB_WORKSPACE/review/teste_rimalab_v95.js"
           cp "$GITHUB_WORKSPACE/tools/patch_rimalab_v96.py" "$GITHUB_WORKSPACE/review/patch_rimalab_v96.py"
           cp "$GITHUB_WORKSPACE/tools/teste_rimalab_v96.js" "$GITHUB_WORKSPACE/review/teste_rimalab_v96.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_rimalab_stability.py" "$GITHUB_WORKSPACE/review/patch_rimalab_stability.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_rimalab_stability.js" "$GITHUB_WORKSPACE/review/teste_rimalab_stability.js"
           mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
           cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
           if [ -n "$BUILD_DIR" ]; then
@@ -810,6 +817,22 @@ jobs:
           else
             echo "::warning::BUILD_DIR ausente; preservando os scripts e o catálogo de validação sem inventar HTML/relatórios."
           fi
+      - name: Remover cópia redundante do seed do APK após exportar auditoria
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          HTML="$BUILD_DIR/app/src/main/assets/rima-lab.html"
+          SEED="$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json"
+          test -s "$HTML"
+          test -s "$SEED"
+          grep -q 'RIMA_CATALOG_SEED_V8=' "$HTML"
+          if grep -R -n --exclude='catalog-seed.json' 'catalog-seed.json' "$BUILD_DIR/app/src/main"; then
+            echo "::error::O runtime ainda referencia catalog-seed.json; remoção bloqueada."
+            exit 1
+          fi
+          rm "$SEED"
+          echo "APK_SIZE_OPTIMIZATION_OK: seed validado, já embutido no HTML e preservado em review/catalog-seed.json; cópia redundante removida dos assets."
       - uses: actions/setup-java@v4
         name: Preparar Java 17 para APK debug
         if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
