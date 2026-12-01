@@ -73,6 +73,12 @@ replace_once(
     "regra CSS de escala do V91"
 )
 replace_once(
+    "function fitMain(){\n  const word=$('#cb'),stage=$('#stg');if(!word||!stage||!stage.clientWidth)return;\n  const text=(word.textContent||'').trim();if(!text)return;",
+    "function fitMain(){\n  const word=$('#cb'),stage=$('#stg');if(!word||!stage||!stage.clientWidth)return;\n  if(word.classList.contains('rima-v95-word-content')){word.style.removeProperty('font-size');return;}\n  const text=(word.textContent||'').trim();if(!text)return;",
+    "V36 não pode disputar escala com V96 no palco"
+)
+
+replace_once(
     "set(cb,'font-size','clamp(28px,7vh,56px)');",
     "/* V96 and fitMain own word sizing; avoid an inline !important race. */",
     "proprietário inline de escala do V91"

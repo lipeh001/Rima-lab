@@ -13,7 +13,7 @@ ok(h.includes('rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy'),'
 ok(h.includes('failedQueueKeys.add(String(key||\'\'))'),'failed keys tracked to prevent loops');
 ok(h.includes('setTimeout(()=>rej(new Error(\'tempo de carregamento excedido\')),10000)'),'audio timeout bounded at 10 seconds');
 ok(h.includes('setTimeout(()=>rej(new Error(\'tempo de recuperação excedido\')),6000)'),'saved retry timeout bounded at 6 seconds');
-ok(h.includes("w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');"),'wWord no longer sets transient oversized font');
+ok(h.includes("w.classList.add('rima-v95-word-content');w.classList.remove('rima-word-fitting');w.style.removeProperty('font-size');"),'wWord clears the legacy fitting class and never sets transient oversized font');
 ok(h.includes("if(e.classList.contains('rima-v95-word-content')){e.style.removeProperty('font-size');return;}"),'legacy fit observer does not resize actual words');
 ok(h.includes('touch-action:pan-y!important;pointer-events:auto!important'),'landscape list retains vertical touch scroll');
 ok(h.includes("delete ZWAIT[k];rej(new Error('tempo excedido'))}},8000);"),'native download bridge timeout bounded at 8 seconds');

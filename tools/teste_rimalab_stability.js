@@ -23,6 +23,7 @@ ok(html.includes('transform:none!important;animation:none!important;'), 'animaç
 ok(html.includes('if(ZDRILL_WAV_V8.size>2)ZDRILL_WAV_V8.delete'), 'cache de WAV Drill deve manter no máximo duas faixas em memória');
 ok(html.includes('rimalab-plain-long-stage-copy'), 'texto longo precisa do renderizador de fluxo simples');
 ok(html.includes("if(cb.dataset.rimaPlainFlow||wrapper.dataset.rimaPlainFlow)return;"), 'V80 não pode recriar spans por caractere após o fluxo simples');
+ok(html.includes("if(word.classList.contains('rima-v95-word-content')){word.style.removeProperty('font-size');return;}"), 'fitMain não pode competir com a escala responsiva V96');
 ok(html.includes("target.textContent=raw;"), 'frases longas devem abandonar spans por caractere para quebrar linhas');
 ok(html.includes("white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;"), 'frases longas precisam poder quebrar dentro do palco');
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
