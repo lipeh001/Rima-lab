@@ -59,7 +59,7 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
           grep -q "package: name='app.rimalab'" "$RUNNER_TEMP/badging.txt"
-          grep -q "versionCode='107'" "$RUNNER_TEMP/badging.txt"
+          grep -q "versionCode='108'" "$RUNNER_TEMP/badging.txt"
           grep -q "versionName='3.6.5'" "$RUNNER_TEMP/badging.txt"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           mkdir -p out
