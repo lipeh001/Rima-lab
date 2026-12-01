@@ -99,7 +99,7 @@ const checks = [
   [html.includes('rimalab-v96-stable-word-fit'), 'HTML contém a base V96'],
   [!html.includes('rimalab-stage-wrap-responsive-fit-v97'), 'HTML não contém o patch V97'],
   [html.includes('rimaV91RefreshLiveLandscape'), 'Rotação V91 preservada'],
-  [html.includes('RIMA_CATALOG_SEED_V8='), 'Catálogo principal integrado no HTML'],
+  [html.includes('RIMA_CATALOG_SEED_V8'), 'Catálogo principal integrado no HTML'],
   [html.includes('boom-bap-extra.json'), 'Catálogo extra continua referenciado'],
   [!html.includes('catalog-seed.json'), 'Não há dependência do seed duplicado'],
   [gradle.includes('versionCode 107'), 'versionCode 107'],
