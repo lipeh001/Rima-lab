@@ -105,7 +105,7 @@ const checks = [
   [gradle.includes('versionCode 107'), 'versionCode 107'],
   [gradle.includes("versionName '3.6.5'"), 'versionName 3.6.5'],
   [!gradle.includes('signingConfigs'), 'Sem chave de assinatura local no Gradle'],
-  [manifest.includes('app.rimalab'), 'Manifest Android preserva o pacote'],
+  [manifest.includes('android:name=".MainActivity"') && manifest.includes('android:name=".MusicService"'), 'Manifest preserva Activity e serviço de mídia'],
   [fs.existsSync('app/src/main/assets/beats/boom-bap-extra.json'), 'Arquivo de beats extras presente'],
   [!fs.existsSync('app/src/main/assets/beats/catalog-seed.json'), 'Seed duplicado removido do APK'],
   [!fs.existsSync('app/rimalab.jks'), 'Keystore local removida do projeto'],
