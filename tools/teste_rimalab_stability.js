@@ -20,6 +20,7 @@ ok(html.includes("rej(new Error('tempo excedido'))}},6000);ZWAIT[k]"), 'timeout 
 ok(html.includes("finish(reject,new Error('tempo excedido ao recuperar beat salvo')),4000);"), 'segunda tentativa deve ser limitada a 4s');
 ok(html.includes('.rima-v95-word-content .rima-curve-char{\n display:inline!important;'), 'caracteres devem deixar de ser inline-block para permitir quebra');
 ok(html.includes('transform:none!important;animation:none!important;'), 'animação/tamanho transitório de glifos deve ser neutralizado');
+ok(html.includes('if(ZDRILL_WAV_V8.size>2)ZDRILL_WAV_V8.delete'), 'cache de WAV Drill deve manter no máximo duas faixas em memória');
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
 ok(html.includes('window.rimaV41PrefetchNext=prefetchNext;'), 'próxima faixa deve ser pré-carregada pela fila ativa');
 ok(html.includes("ZDS[key]==='busy'"), 'prefetch deve respeitar salvamento offline em andamento');
