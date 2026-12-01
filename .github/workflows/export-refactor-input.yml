@@ -35,7 +35,7 @@ jobs:
           gradle = Path(sys.argv[1])
           s = gradle.read_text()
           s = re.sub(r'versionCode\\s+\\d+', 'versionCode 107', s, count=1)
-          s = re.sub(r'versionName\\s+[\"\\'][^\"\\']+[\"\\']', \"versionName '3.6.5'\", s, count=1)
+          s = "\n".join("    versionName '3.6.5'" if line.strip().startswith('versionName') else line for line in s.splitlines())
           gradle.write_text(s)
           Path(sys.argv[2]).write_text('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFF" android:pathData="M4,10h2v8H4zM8,6h2v12H8zM12,3h2v15h-2zM16,8h2v10h-2zM20,11h2v7h-2z"/></vector>')
           PY
