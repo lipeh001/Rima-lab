@@ -115,8 +115,8 @@ const checks = [
   [html.includes('href="rima-lab.css"'), 'HTML aponta para o CSS'],
   [html.includes('src="rima-lab.js"'), 'HTML aponta para o núcleo JavaScript'],
   [html.includes('src="rima-lab-features.js"'), 'HTML aponta para os recursos JavaScript'],
-  [/versionCode\\\\s+107/.test(gradle), 'versionCode 107'],
-  [/versionName\\\\s+['"]3\\\\.6\\\\.5['"]/.test(gradle), 'versionName 3.6.5'],
+  [/versionCode\\s+107/.test(gradle), 'versionCode 107'],
+  [/versionName\\s+['"]3\\.6\\.5['"]/.test(gradle), 'versionName 3.6.5'],
   [Array.isArray(seed.catalogs && seed.catalogs['Boom bap']) && seed.catalogs['Boom bap'].length === 88, '88 beats Boom bap'],
   [Array.isArray(seed.catalogs && seed.catalogs.Trap) && seed.catalogs.Trap.length === 77, '77 beats Trap'],
   [Array.isArray(seed.catalogs && seed.catalogs.Drill) && seed.catalogs.Drill.length === 74, '74 beats Drill'],
@@ -188,7 +188,7 @@ node_modules/
 (repo / ".gitignore").write_text(gitignore, encoding="utf-8")
 
 for child in list(repo.iterdir()):
-    if child.name in {".git", ".github"}:
+    if child.name in {".git", ".github", ".gitignore", "README.md", "tests"}:
         continue
     if child.is_dir():
         shutil.rmtree(child)
