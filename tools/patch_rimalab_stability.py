@@ -235,5 +235,62 @@ if "rimalab-next-track-prefetch" not in html:
         raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para prefetch")
     html = html.replace("</body>", prefetch_script + "\n</body>", 1)
 
+
+# Long phrases in challenges must not stay split into per-character curved spans.
+# Keep the curvature effect for short single words; flatten only long phrases so CSS
+# can wrap at spaces and at long unbroken words without clipping the stage.
+if "rimalab-plain-long-stage-copy" not in html:
+    plain_flow = r'''<style id="rimalab-plain-long-stage-copy-style">
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap>.rima-challenge-copy{
+ display:block!important;flex:1 1 auto!important;position:relative!important;
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+ text-wrap:balance!important;max-height:3.25em!important;overflow:hidden!important;
+}
+</style>
+<script id="rimalab-plain-long-stage-copy">
+(function(){
+ 'use strict';
+ const cb=document.getElementById('cb');
+ if(!cb)return;
+ let queued=false;
+ function apply(){
+  const raw=String(cb.textContent||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
+  if(!raw||raw.length<18)return;
+  cb.classList.add('rima-v95-word-content','rima-v79-word-wrap','rima-v79-very-long');
+  const target=cb.querySelector(':scope > .rima-v79-stage-copy')||
+               cb.querySelector(':scope > .rima-challenge-copy')||cb;
+  if(target.dataset.rimaPlainFlow===raw)return;
+  target.textContent=raw;
+  target.dataset.rimaPlainFlow=raw;
+ }
+ function schedule(){
+  if(queued)return;
+  queued=true;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{queued=false;apply()}));
+ }
+ const observer=new MutationObserver(schedule);
+ observer.observe(cb,{childList:true,subtree:true,characterData:true});
+ ['wWord','atqBar'].forEach(name=>{
+  const original=window[name];
+  if(typeof original!=='function'||original.__rimaPlainFlowWrapped)return;
+  const wrapped=function(){const result=original.apply(this,arguments);schedule();return result};
+  wrapped.__rimaPlainFlowWrapped=true;
+  window[name]=wrapped;
+ });
+ window.rimaPlainLongStageCopyRefresh=schedule;
+ schedule();
+})();
+</script>'''
+    if "</body>" not in html:
+        raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para texto longo")
+    html = html.replace("</body>", plain_flow + "\\n</body>", 1)
+
 html_path.write_text(html, encoding="utf-8")
 print("RIMALAB_STABILITY_OK: auto-skip com a chave correta e somente na fila ativa; timeouts reduzidos; texto longo com quebra real e escala estável.")
