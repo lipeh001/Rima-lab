@@ -36,6 +36,16 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar *{pointer-events:auto!importan
  font-size:clamp(22px,6.5vh,52px)!important;line-height:1.08!important;
  letter-spacing:-.025em!important;text-align:center!important
 }
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-challenge-copy{
+ font-size:clamp(15px,4vw,22px)!important;letter-spacing:-.04em!important;
+ overflow-wrap:anywhere!important;word-break:break-all!important
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-curve-char{
+ display:inline!important;position:static!important;transform:none!important;
+ vertical-align:baseline!important;white-space:normal!important
+}
 @media(orientation:landscape) and (min-width:560px){
  html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>.card:not(.stage) #bq .bsl:not([hidden]),
  html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>.card:not(.stage) #bq .rima-v43-favlist:not([hidden]){
@@ -46,6 +56,11 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar *{pointer-events:auto!importan
 }
 </style>'''
 once("function zWordFitV95_PLACEHOLDER(){", "function zWordFitV95_PLACEHOLDER(){", "sentinela") if "function zWordFitV95_PLACEHOLDER(){" in h else None
+
+# Route media/decode failures through the active queue before the legacy fallback stops playback.
+fallback_old = "function zFallback(msg){  zEC=[];if(!play)return;"
+fallback_new = "function zFallback(msg){  zEC=[];if(!play)return;try{const failedKey=String(ZS&&ZS.key||'');if(failedKey&&window.rimaV41AdvanceFailedTrack&&window.rimaV41AdvanceFailedTrack(failedKey)){window.__rimaLastAutoSkippedKey=failedKey;zMsg('Beat indisponível. Procurando a próxima faixa…');return}}catch(e){window.__rimaQueueRecoveryError=String(e&&e.message||e)}"
+once(fallback_old, fallback_new, "queue recovery must intercept zFallback before it stops playback")
 
 # Remove transient inline font-size writes from wWord. The old countdown may remain large;
 # the first actual word now uses one stable responsive CSS rule from its first painted frame.
