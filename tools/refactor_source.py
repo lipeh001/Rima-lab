@@ -13,7 +13,7 @@ html = html_path.read_text(encoding="utf-8")
 styles = re.findall(r"<style\b[^>]*>.*?</style\s*>", html, flags=re.I | re.S)
 scripts = re.findall(r"<script\b[^>]*>.*?</script\s*>", html, flags=re.I | re.S)
 
-if len(styles) != 83 or len(scripts) != 41:
+if len(styles) != 82 or len(scripts) != 41:
     raise SystemExit(f"Fonte base inesperada: {len(styles)} blocos CSS e {len(scripts)} blocos JS")
 if "rimalab-v96-stable-word-fit" not in html:
     raise SystemExit("A fonte V96 aprovada não foi encontrada")
