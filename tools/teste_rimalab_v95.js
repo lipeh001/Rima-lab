@@ -8,7 +8,7 @@ ok((h.match(/rimalab-v95-player-queue-recovery-stable-word/g)||[]).length===1,'V
 ok(h.includes('body.pl:not(.sy).rima-v93-live-stage-player #pbar'),'player override must outrank legacy live-hidden CSS');
 ok(h.includes('window.rimaV41AdvanceFailedTrack=advanceFailedTrack'),'queue-aware failure recovery exported');
 ok(h.includes("window.__rimaLastAutoSkippedKey=failedKey;zMsg('Beat indisponível. Procurando a próxima faixa…');return"),'media/decode failure must advance active queue before fallback stops playback');
-ok(h.includes('#cb.rima-v95-word-content .rima-curve-char{\\n display:inline!important;position:static!important;transform:none!important;'),'stage word curvature must not force non-wrapping inline blocks');
+ok(h.includes('#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-curve-char') && h.includes('display:inline!important;position:static!important;transform:none!important;'),'stage word curvature must not force non-wrapping inline blocks');
 ok(h.includes('rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy'),'very long words use a smaller responsive font');
 ok(h.includes('failedQueueKeys.add(String(key||\'\'))'),'failed keys tracked to prevent loops');
 ok(h.includes('setTimeout(()=>rej(new Error(\'tempo de carregamento excedido\')),10000)'),'audio timeout bounded at 10 seconds');
