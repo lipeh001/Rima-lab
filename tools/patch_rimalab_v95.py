@@ -65,10 +65,10 @@ once(fallback_old, fallback_new, "queue recovery must intercept zFallback before
 # Remove transient inline font-size writes from wWord. The old countdown may remain large;
 # the first actual word now uses one stable responsive CSS rule from its first painted frame.
 once("w.style.fontSize=L>78?'21px':L>60?'23px':L>44?'27px':L>32?'32px':L>24?'38px':'44px';",
-     "w.classList.add('rima-v95-word-content');w.classList.remove('rima-word-fitting');w.style.removeProperty('font-size');",
+     "w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');",
      "challenge word font-size")
 once("w.style.fontSize=L>40?'26px':L>18?'34px':'56px';",
-     "w.classList.add('rima-v95-word-content');w.classList.remove('rima-word-fitting');w.style.removeProperty('font-size');",
+     "w.classList.add('rima-v95-word-content');w.style.removeProperty('font-size');",
      "normal word font-size")
 # V31's MutationObserver used to write a large cap then shrink it one frame later.
 once("if(!e||!stage||!stage.clientWidth)return;\n  const text=(e.textContent||'').trim();",
