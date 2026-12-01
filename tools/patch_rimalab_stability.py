@@ -73,12 +73,6 @@ replace_once(
     "regra CSS de escala do V91"
 )
 replace_once(
-    "function fitMain(){\n  const word=$('#cb'),stage=$('#stg');if(!word||!stage||!stage.clientWidth)return;\n  const text=(word.textContent||'').trim();if(!text)return;",
-    "function fitMain(){\n  const word=$('#cb'),stage=$('#stg');if(!word||!stage||!stage.clientWidth)return;\n  if(word.classList.contains('rima-v95-word-content')){word.style.removeProperty('font-size');return;}\n  const text=(word.textContent||'').trim();if(!text)return;",
-    "V36 não pode disputar escala com V96 no palco"
-)
-
-replace_once(
     "set(cb,'font-size','clamp(28px,7vh,56px)');",
     "/* V96 and fitMain own word sizing; avoid an inline !important race. */",
     "proprietário inline de escala do V91"
@@ -284,15 +278,12 @@ if "rimalab-plain-long-stage-copy" not in html:
   if(!raw)return;
   const target=cb.querySelector(':scope > .rima-v79-stage-copy')||
                cb.querySelector(':scope > .rima-challenge-copy')||cb;
-  const challenge=typeof mode!=='undefined'&&mode==='des';
-  const shouldWrap=challenge||raw.length>=17||cb.scrollWidth>cb.clientWidth+8||(raw.length>=15&&raw.includes(' '));
-  cb.classList.toggle('rima-v79-word-wrap',shouldWrap);
-  cb.classList.toggle('rima-v79-very-long',raw.length>=34);
   if(raw.length<18){
+   cb.classList.remove('rima-v79-word-wrap','rima-v79-very-long');
    if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;
    return;
   }
-  cb.classList.add('rima-v95-word-content');
+  cb.classList.add('rima-v95-word-content','rima-v79-word-wrap','rima-v79-very-long');
   if(target.dataset.rimaPlainFlow===raw)return;
   target.textContent=raw;
   target.dataset.rimaPlainFlow=raw;
@@ -317,76 +308,7 @@ if "rimalab-plain-long-stage-copy" not in html:
 </script>'''
     if "</body>" not in html:
         raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para texto longo")
-    html = html.replace("</body>", plain_flow + "\n</body>", 1)
-
-# V80 must not recreate per-character inline-block spans after the plain-flow
-# renderer has flattened a long phrase. Otherwise it reintroduces nowrap overflow.
-replace_once(
-    "groupCurveChars(wrapper);",
-    "if(cb.dataset.rimaPlainFlow||wrapper.dataset.rimaPlainFlow)return;\n  groupCurveChars(wrapper);",
-    "V80 não pode reintroduzir spans em frases de fluxo simples"
-)
-
-# Rotation can trigger the legacy V25 MutationObserver after the plain-flow renderer.
-# Preserve the curve for short words, but never let it recreate per-character spans for
-# a long phrase that has already been flattened for responsive wrapping.
-replace_once(
-    "const raw=(e.textContent||'').trim();if(!raw||e.dataset.rimaCurveText===raw)return;",
-    "const raw=(e.textContent||'').trim();if(!raw||e.dataset.rimaCurveText===raw)return;\n  if(e.dataset.rimaPlainFlow){e.dataset.rimaCurveText=raw;return;}",
-    "V25 deve respeitar o fluxo simples de frases longas"
-)
-replace_once(
-    "if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;\n   return;",
-    "if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;\n   if(cb.dataset.rimaPlainFlow)delete cb.dataset.rimaPlainFlow;\n   return;",
-    "limpar marcador do fluxo simples ao voltar para palavra curta"
-)
-replace_once(
-    "if(target.dataset.rimaPlainFlow===raw)return;\n  target.textContent=raw;\n  target.dataset.rimaPlainFlow=raw;",
-    "const hasCurveChars=!!target.querySelector('.rima-curve-char');\n  if(target.dataset.rimaPlainFlow===raw&&!hasCurveChars)return;\n  target.textContent=raw;\n  target.dataset.rimaPlainFlow=raw;\n  cb.dataset.rimaPlainFlow=raw;",
-    "reaplicar fluxo simples se spans reaparecerem após rotação"
-)
-
-
-# Responsive fit for wrapped phrases. V96's generic 46px cap can dominate short-but-wrapped
-# challenge prompts, while V95's long-word rule can be overridden by the landscape shell.
-# Keep the display type, but choose a size from the actual available viewport dimension.
-marker = "rimalab-stage-wrap-responsive-fit-v97"
-if marker not in html:
-    responsive_fit = r'''<style id="rimalab-stage-wrap-responsive-fit-v97">
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long),
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-v79-stage-copy,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-challenge-copy{
- font-size:clamp(20px,5.5vw,28px)!important;
- letter-spacing:-.045em!important;line-height:1.08!important;
- max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
- white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
- text-wrap:balance!important
-}
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-challenge-copy{
- font-size:clamp(13px,3.6vw,17px)!important;
- letter-spacing:-.06em!important;line-height:1.08!important;
- max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
- white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
- text-wrap:balance!important
-}
-@media(orientation:landscape) and (min-width:560px){
- html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long),
- html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-v79-stage-copy,
- html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-challenge-copy{
-  font-size:clamp(20px,5.5vh,28px)!important
- }
- html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
- html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy,
- html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-challenge-copy{
-  font-size:clamp(13px,3.6vw,17px)!important
- }
-}
-</style>'''
-    if "</body>" not in html:
-        raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para ajuste responsivo")
-    html = html.replace("</body>", responsive_fit + "\n</body>", 1)
+    html = html.replace("</body>", plain_flow + "\\n</body>", 1)
 
 html_path.write_text(html, encoding="utf-8")
 print("RIMALAB_STABILITY_OK: auto-skip com a chave correta e somente na fila ativa; timeouts reduzidos; texto longo com quebra real e escala estável.")
