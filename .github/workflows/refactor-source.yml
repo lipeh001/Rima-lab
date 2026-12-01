@@ -5,6 +5,10 @@ on:
     branches:
       - refactor/3.6.5-clean-source
 
+concurrency:
+  group: rimalab-source-refactor-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   actions: read
   contents: write
@@ -40,7 +44,7 @@ jobs:
       - name: Install formatting and browser-test tools
         run: |
           npm install --prefix "$RUNNER_TEMP/rimalab-tools" --no-save prettier@3.5.3 playwright@1.56.1
-          "$RUNNER_TEMP/rimalab-tools/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/rimalab-tools/node_modules/.bin/playwright" install chromium
 
       - name: Extract the approved 3.6.5 source
         run: |
