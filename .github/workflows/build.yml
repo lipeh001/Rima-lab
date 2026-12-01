@@ -810,6 +810,22 @@ jobs:
           else
             echo "::warning::BUILD_DIR ausente; preservando os scripts e o catálogo de validação sem inventar HTML/relatórios."
           fi
+      - name: Remover cópia redundante do seed do APK após exportar auditoria
+        if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          HTML="$BUILD_DIR/app/src/main/assets/rima-lab.html"
+          SEED="$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json"
+          test -s "$HTML"
+          test -s "$SEED"
+          grep -q 'RIMA_CATALOG_SEED_V8=' "$HTML"
+          if grep -R -n --exclude='catalog-seed.json' 'catalog-seed.json' "$BUILD_DIR/app/src/main"; then
+            echo "::error::O runtime ainda referencia catalog-seed.json; remoção bloqueada."
+            exit 1
+          fi
+          rm "$SEED"
+          echo "APK_SIZE_OPTIMIZATION_OK: seed validado, já embutido no HTML e preservado em review/catalog-seed.json; cópia redundante removida dos assets."
       - uses: actions/setup-java@v4
         name: Preparar Java 17 para APK debug
         if: ${{ steps.audit_ready.conclusion == 'success' && steps.mcs_30.conclusion == 'success' && steps.ux_v2.conclusion == 'success' && steps.audit_coverage.conclusion == 'success' }}
