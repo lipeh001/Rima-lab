@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'app.rimalab'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'app.rimalab'
+        minSdk 26
+        targetSdk 34
+        versionCode 107
+    versionName '3.6.5'
+    }
+
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
