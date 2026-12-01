@@ -58,8 +58,8 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar *{pointer-events:auto!importan
 once("function zWordFitV95_PLACEHOLDER(){", "function zWordFitV95_PLACEHOLDER(){", "sentinela") if "function zWordFitV95_PLACEHOLDER(){" in h else None
 
 # Route media/decode failures through the active queue before the legacy fallback stops playback.
-fallback_old = "function zFallback(msg){\\n zEC=[];if(!play)return;\\n const text="
-fallback_new = "function zFallback(msg){\\n zEC=[];if(!play)return;\\n try{const failedKey=String(ZS&&ZS.key||'');if(failedKey&&window.rimaV41AdvanceFailedTrack&&window.rimaV41AdvanceFailedTrack(failedKey)){window.__rimaLastAutoSkippedKey=failedKey;zMsg('Beat indisponível. Procurando a próxima faixa…');return}}catch(e){window.__rimaQueueRecoveryError=String(e&&e.message||e)}\\n const text="
+fallback_old = "function zFallback(msg){\n zEC=[];if(!play)return;\n const text="
+fallback_new = "function zFallback(msg){\n zEC=[];if(!play)return;\n try{const failedKey=String(ZS&&ZS.key||'');if(failedKey&&window.rimaV41AdvanceFailedTrack&&window.rimaV41AdvanceFailedTrack(failedKey)){window.__rimaLastAutoSkippedKey=failedKey;zMsg('Beat indisponível. Procurando a próxima faixa…');return}}catch(e){window.__rimaQueueRecoveryError=String(e&&e.message||e)}\n const text="
 once(fallback_old, fallback_new, "queue recovery must intercept zFallback before it stops playback")
 
 # Remove transient inline font-size writes from wWord. The old countdown may remain large;
