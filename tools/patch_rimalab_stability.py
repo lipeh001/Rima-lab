@@ -285,7 +285,7 @@ if "rimalab-plain-long-stage-copy" not in html:
   const target=cb.querySelector(':scope > .rima-v79-stage-copy')||
                cb.querySelector(':scope > .rima-challenge-copy')||cb;
   const challenge=typeof mode!=='undefined'&&mode==='des';
-  const shouldWrap=challenge||raw.length>=17||cb.scrollWidth>cb.clientWidth+8||(raw.length>=15&&/\\s/.test(raw));
+  const shouldWrap=challenge||raw.length>=17||cb.scrollWidth>cb.clientWidth+8||(raw.length>=15&&raw.includes(' '));
   cb.classList.toggle('rima-v79-word-wrap',shouldWrap);
   cb.classList.toggle('rima-v79-very-long',raw.length>=34);
   if(raw.length<18){
