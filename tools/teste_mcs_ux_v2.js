@@ -783,7 +783,7 @@ async function runPersona(browser, bot, globalCounters) {
     actions.push({ action: 'stage:word-generated-for-hints', result: 'ready' });
     const hintButton = page.locator('#rmt').first();
     await hintButton.waitFor({ state: 'visible', timeout: 7000 });
-    await hintButton.evaluate(el => el.click());
+    await hintButton.click({ timeout: 7000 });
     await page.waitForFunction(() => {
       const b = document.querySelector('#rmt'), box = document.querySelector('#rm');
       return !!b && /ligada/i.test(b.textContent) && b.classList.contains('on') &&
@@ -805,7 +805,7 @@ async function runPersona(browser, bot, globalCounters) {
     }
     actions.push({ action: 'hints:enable', result: 'enabled', content: hintContent.slice(0, 120), geometry: hintSnapshot });
     await capture(page, bot, 'hints', persona);
-    await hintButton.evaluate(el => el.click());
+    await hintButton.click({ timeout: 7000 });
     await page.waitForFunction(() => {
       const b = document.querySelector('#rmt');
       return !!b && /desligada/i.test(b.textContent) && !b.classList.contains('on');

@@ -284,12 +284,15 @@ if "rimalab-plain-long-stage-copy" not in html:
   if(!raw)return;
   const target=cb.querySelector(':scope > .rima-v79-stage-copy')||
                cb.querySelector(':scope > .rima-challenge-copy')||cb;
+  const challenge=typeof mode!=='undefined'&&mode==='des';
+  const shouldWrap=challenge||raw.length>=17||cb.scrollWidth>cb.clientWidth+8||(raw.length>=15&&/\\s/.test(raw));
+  cb.classList.toggle('rima-v79-word-wrap',shouldWrap);
+  cb.classList.toggle('rima-v79-very-long',raw.length>=34);
   if(raw.length<18){
-   cb.classList.remove('rima-v79-word-wrap','rima-v79-very-long');
    if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;
    return;
   }
-  cb.classList.add('rima-v95-word-content','rima-v79-word-wrap','rima-v79-very-long');
+  cb.classList.add('rima-v95-word-content');
   if(target.dataset.rimaPlainFlow===raw)return;
   target.textContent=raw;
   target.dataset.rimaPlainFlow=raw;
