@@ -44,7 +44,7 @@ while ((match = tagPattern.exec(html)) !== null) {
 }
 
 parts.push(html.slice(cursor));
-if (styleCount !== 83 || scriptCount !== 41) {
+if (styleCount !== 82 || scriptCount !== 41) {
   throw new Error('Quantidade inesperada de blocos: CSS=' + styleCount + ', JS=' + scriptCount);
 }
 fs.writeFileSync(file, parts.join(''), 'utf8');
