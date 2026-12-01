@@ -21,6 +21,9 @@ ok(html.includes("finish(reject,new Error('tempo excedido ao recuperar beat salv
 ok(html.includes('.rima-v95-word-content .rima-curve-char{\n display:inline!important;'), 'caracteres devem deixar de ser inline-block para permitir quebra');
 ok(html.includes('transform:none!important;animation:none!important;'), 'animação/tamanho transitório de glifos deve ser neutralizado');
 ok(html.includes('if(ZDRILL_WAV_V8.size>2)ZDRILL_WAV_V8.delete'), 'cache de WAV Drill deve manter no máximo duas faixas em memória');
+ok(html.includes('rimalab-plain-long-stage-copy'), 'texto longo precisa do renderizador de fluxo simples');
+ok(html.includes("target.textContent=raw;"), 'frases longas devem abandonar spans por caractere para quebrar linhas');
+ok(html.includes("white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;"), 'frases longas precisam poder quebrar dentro do palco');
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
 ok(html.includes('window.rimaV41PrefetchNext=prefetchNext;'), 'próxima faixa deve ser pré-carregada pela fila ativa');
 ok(html.includes("ZDS[key]==='busy'"), 'prefetch deve respeitar salvamento offline em andamento');
