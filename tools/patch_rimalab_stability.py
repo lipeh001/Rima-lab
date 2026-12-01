@@ -310,5 +310,13 @@ if "rimalab-plain-long-stage-copy" not in html:
         raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para texto longo")
     html = html.replace("</body>", plain_flow + "\\n</body>", 1)
 
+# V80 must not recreate per-character inline-block spans after the plain-flow
+# renderer has flattened a long phrase. Otherwise it reintroduces nowrap overflow.
+replace_once(
+    "groupCurveChars(wrapper);",
+    "if(cb.dataset.rimaPlainFlow||wrapper.dataset.rimaPlainFlow)return;\n  groupCurveChars(wrapper);",
+    "V80 não pode reintroduzir spans em frases de fluxo simples"
+)
+
 html_path.write_text(html, encoding="utf-8")
 print("RIMALAB_STABILITY_OK: auto-skip com a chave correta e somente na fila ativa; timeouts reduzidos; texto longo com quebra real e escala estável.")
