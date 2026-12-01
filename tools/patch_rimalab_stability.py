@@ -27,8 +27,8 @@ replace_once(
 )
 
 replace_once(
+    "if(window.rimaV41AdvanceFailedTrack&&window.rimaV41AdvanceFailedTrack(ck)){zMsg('Beat indisponível. Procurando a próxima faixa…');return}",
     "if(window.rimaV41AdvanceFailedTrack&&window.rimaV41AdvanceFailedTrack(ck)){zMsg('');try{zBarUI()}catch(e){}return}",
-    "if(window.rimaV41AdvanceFailedTrack(ck)){zMsg('');try{zBarUI()}catch(e){}return}",
     "estado visual depois do avanço automático"
 )
 
