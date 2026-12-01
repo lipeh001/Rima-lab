@@ -199,7 +199,7 @@ jobs:
               "event": os.environ["GITHUB_EVENT_NAME"],
               "created_at": datetime.now(timezone.utc).isoformat()
           }
-          Path("audit/latest-run.json").write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          Path("audit/latest-run.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           PY
           echo "AUDIT_RUN_METADATA_WRITTEN: audit/latest-run.json"
       - name: Reparar arquivo compactado do catálogo validado
