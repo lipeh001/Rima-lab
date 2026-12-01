@@ -1,0 +1,15 @@
+.gradle/
+**/build/
+local.properties
+*.hprof
+*.apk
+*.aab
+*.jks
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/
+out/
+
+out/

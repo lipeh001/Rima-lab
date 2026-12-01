@@ -1,0 +1,2 @@
+# Chave (client_id) do app no Jamendo. Veja o LEIA-ME.
+CLIENT_ID=a0ff80ec
