@@ -33,7 +33,7 @@ jobs:
           mkdir -p "$BUILD_DIR/app/src/main/assets/beats"
           cp "$RUNNER_TEMP/review/catalog-seed.json" "$BUILD_DIR/app/src/main/assets/beats/catalog-seed.json"
           cp "$RUNNER_TEMP/review/boom-bap-extra.json" "$BUILD_DIR/app/src/main/assets/beats/boom-bap-extra.json"
-          cp "$RUNNER_TEMP/review/CATALOGO-2.8.8-VALIDADO.txt" "$BUILD_DIR/CATALOGO-2.8.8-VALIDADO.txt"
+          cp "$RUNNER_TEMP/review/CATALOGO-2.9.0-VALIDADO.txt" "$BUILD_DIR/CATALOGO-2.9.0-VALIDADO.txt"
           python3 - "$BUILD_DIR/app/build.gradle" "$BUILD_DIR/app/src/main/res/drawable/ic_stat_beat.xml" <<'PY'
           import re, sys
           from pathlib import Path
