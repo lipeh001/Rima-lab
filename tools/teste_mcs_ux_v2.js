@@ -912,8 +912,14 @@ async function runPersona(browser, bot, globalCounters) {
     // Inject one deterministic corrupt local file and verify the active Favorites queue
     // skips it once, then continues with another saved favorite without waiting 35 seconds.
     const failedFavoritePlay = page.locator('#bq .rima-v43-fav-row[data-key="' + favoriteKey2 + '"] [data-v43-play]').first();
-    await page.evaluate(key => window.__auditNative.failAudioKeys.push(String(key)), favoriteKey2);
     const favoriteRecoveryStarted=Date.now();
+    // Wait for any next-track prefetch to finish, then invalidate only its temporary
+    // cache marker so this case still exercises a fresh failed fetch.
+    await page.waitForFunction(key => !window.RIMA_PRELOAD_WAIT || !window.RIMA_PRELOAD_WAIT.has(String(key)), favoriteKey2, { timeout: 8500 });
+    await page.evaluate(key => {
+      window.__auditNative.failAudioKeys.push(String(key));
+      try { if (window.RIMA_PRELOADED) window.RIMA_PRELOADED.delete(String(key)); } catch (e) {}
+    }, favoriteKey2);
     await failedFavoritePlay.click({ timeout: 7000 });
     await page.waitForFunction(key => !!window.ZS && String(window.ZS.key || '') !== String(key), favoriteKey2, { timeout: 12000 });
     const recoveredFavoriteKey = await page.evaluate(() => String(window.ZS && ZS.key || ''));
