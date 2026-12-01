@@ -691,6 +691,11 @@ jobs:
           grep -q 'rimalab-v94-interaction-visibility-word-wrap' "$HTML"
           grep -q 'rimalab-v95-player-queue-recovery-stable-word' "$HTML"
           grep -q 'rimalab-v96-stable-word-fit' "$HTML"
+          grep -q 'rimalab-stability-queue-and-word-layout' "$HTML"
+          grep -q 'rimalab-next-track-prefetch' "$HTML"
+          grep -q 'rimalab-plain-long-stage-copy' "$HTML"
+          grep -q 'window.rimaV41PrefetchNext=prefetchNext' "$HTML"
+          grep -q 'window.rimaV41AdvanceFailedTrack(ck)' "$HTML"
           grep -q 'window.rimaV41AdvanceFailedTrack=advanceFailedTrack' "$HTML"
           grep -q "const selectedTrack=!!(window.ZS&&window.ZS.k==='lib'&&String(window.ZS.key||'').trim());" "$HTML"
           grep -q 'window.rimaDownloadByKey' "$HTML"
@@ -746,7 +751,7 @@ jobs:
               raise SystemExit(f"MC_30_INCOMPLETO: {mc.get('attempted')}/{mc.get('passed')}/{mc.get('failed')}")
           if mc.get("coverage", {}).get("orientationRoundTrip") != 50:
               raise SystemExit(f"MC_30_ROTATION_GAP: {mc.get('coverage')}")
-          if mc.get("errors") or mc.get("appFailureCount", 0) or mc.get("testHarnessFailureCount", 0):
+          if mc.get("errors") or mc.get("appFailureCount", 0) or mc.get("simulatorFailureCount", 0) or mc.get("testHarnessFailureCount", 0):
               raise SystemExit(f"MC_30_FAILURES: {mc.get('errors')}")
           if len(mc.get("personas", [])) != 50 or any(not p.get("ok") for p in mc["personas"]):
               raise SystemExit("MC_30_PERSONAS_NAO_PASSARAM_50_50")
@@ -796,6 +801,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/tools/teste_rimalab_v95.js" "$GITHUB_WORKSPACE/review/teste_rimalab_v95.js"
           cp "$GITHUB_WORKSPACE/tools/patch_rimalab_v96.py" "$GITHUB_WORKSPACE/review/patch_rimalab_v96.py"
           cp "$GITHUB_WORKSPACE/tools/teste_rimalab_v96.js" "$GITHUB_WORKSPACE/review/teste_rimalab_v96.js"
+          cp "$GITHUB_WORKSPACE/tools/patch_rimalab_stability.py" "$GITHUB_WORKSPACE/review/patch_rimalab_stability.py"
+          cp "$GITHUB_WORKSPACE/tools/teste_rimalab_stability.js" "$GITHUB_WORKSPACE/review/teste_rimalab_stability.js"
           mkdir -p "$GITHUB_WORKSPACE/review/validated-catalog"
           cp "$GITHUB_WORKSPACE/tools/validated-catalog/"* "$GITHUB_WORKSPACE/review/validated-catalog/"
           if [ -n "$BUILD_DIR" ]; then
