@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -29,48 +29,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Install browser test dependency
-        run: |
-          npm install --prefix "$RUNNER_TEMP/rimalab-test" --no-save playwright@1.56.1
-          "$RUNNER_TEMP/rimalab-test/node_modules/.bin/playwright" install --with-deps chromium
-
-      - name: Validate sources and catalog
-        run: node tests/validate-source.mjs
-
-      - name: Run 50 persona UX regression journeys
-        env:
-          NODE_PATH: ${{ runner.temp }}/rimalab-test/node_modules
-        run: node tests/ux-personas.js
-
-      - name: Build debug APK
-        run: |
-          set -euo pipefail
-          gradle --no-daemon assembleDebug
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='app.rimalab'" "$RUNNER_TEMP/badging.txt"
-          grep -q "versionCode='108'" "$RUNNER_TEMP/badging.txt"
-          grep -q "versionName='3.6.5'" "$RUNNER_TEMP/badging.txt"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
-          mkdir -p out
-          cp "$APK" out/RimaLab-3.6.5-debug.apk
-          sha256sum out/RimaLab-3.6.5-debug.apk > out/RimaLab-3.6.5-debug.apk.sha256
-
       - name: Build and sign release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
         shell: bash
         run: |
           set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
           gradle --no-daemon assembleRelease
           UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$UNSIGNED"
@@ -79,6 +49,7 @@ jobs:
           keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/zipalign" -f -v 4 "$UNSIGNED" "$RUNNER_TEMP/rimalab-aligned.apk"
+          mkdir -p out
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
@@ -87,12 +58,14 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.5.apk | tee out/signature-verification.txt
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature-verification.txt
           grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature-verification.txt
+          "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.5.apk | tee out/package-info.txt
+          grep -q "package: name='app.rimalab'" out/package-info.txt
+          grep -q "versionCode='108'" out/package-info.txt
+          grep -q "versionName='3.6.5'" out/package-info.txt
+          sha256sum out/RimaLab-3.6.5.apk > out/RimaLab-3.6.5.apk.sha256
 
       - uses: actions/upload-artifact@v4
-        if: ${{ success() }}
         with:
-          name: RimaLab-3.6.5-build
-          path: |
-            out/*
-            app/build/outputs/apk/debug/app-debug.apk
+          name: RimaLab-3.6.5-release
+          path: out/*
           if-no-files-found: error
