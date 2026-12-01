@@ -61,7 +61,6 @@ jobs:
             "$GITHUB_WORKSPACE/tools/teste_mcs_30.js"
           printf '\nout/\n' >> .gitignore
           "$RUNNER_TEMP/rimalab-tools/node_modules/.bin/prettier" --write \
-            app/src/main/assets/rima-lab.html \
             app/src/main/assets/rima-lab.css \
             app/src/main/assets/rima-lab.js \
             app/src/main/assets/rima-lab-features.js \
