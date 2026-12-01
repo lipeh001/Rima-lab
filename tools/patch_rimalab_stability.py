@@ -85,6 +85,7 @@ prefetch_queue = """ function prefetchNext(){
    }
    const item=queue[index];
    if(!item||item.key===currentKey||failedQueueKeys.has(item.key))continue;
+   if(queueKind==='category'&&item.cat!==ZS.s)continue;
    if(queueKind==='favorites'&&!readFav().includes(item.key))continue;
    candidate=item;break;
   }
