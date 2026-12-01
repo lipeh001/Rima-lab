@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 621c071e
+          ref: main
       - uses: actions/download-artifact@v4
         with:
           name: RimaLab-review
