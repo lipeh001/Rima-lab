@@ -13,12 +13,8 @@ html = html_path.read_text(encoding="utf-8")
 
 styles = re.findall(r"<style\b[^>]*>(.*?)</style\s*>", html, flags=re.I | re.S)
 scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
-if len(styles) != 78 or len(scripts) != 43:
+if len(styles) != 83 or len(scripts) != 41:
     raise SystemExit(f"Base inesperada: {len(styles)} estilos e {len(scripts)} scripts")
-
-scripts = [script for script in scripts if script.strip() != "window.__rimaWordRenderV78=true;"]
-if len(scripts) != 42:
-    raise SystemExit(f"Quantidade inesperada de scripts ativos: {len(scripts)}")
 
 css = "\n\n".join(style.strip() for style in styles if style.strip())
 core_js = scripts[0].strip() + "\n"
