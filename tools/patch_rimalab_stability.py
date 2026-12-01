@@ -327,5 +327,47 @@ replace_once(
     "V80 não pode reintroduzir spans em frases de fluxo simples"
 )
 
+
+# Responsive fit for wrapped phrases. V96's generic 46px cap can dominate short-but-wrapped
+# challenge prompts, while V95's long-word rule can be overridden by the landscape shell.
+# Keep the display type, but choose a size from the actual available viewport dimension.
+const marker = "rimalab-stage-wrap-responsive-fit-v97";
+if (!html.includes(marker)) {
+    const responsive_fit = r'''<style id="rimalab-stage-wrap-responsive-fit-v97">
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long),
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-challenge-copy{
+ font-size:clamp(20px,5.5vw,28px)!important;
+ letter-spacing:-.045em!important;line-height:1.08!important;
+ max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+ text-wrap:balance!important
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-challenge-copy{
+ font-size:clamp(13px,3.6vw,17px)!important;
+ letter-spacing:-.06em!important;line-height:1.08!important;
+ max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+ white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+ text-wrap:balance!important
+}
+@media(orientation:landscape) and (min-width:560px){
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long),
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-v79-stage-copy,
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap:not(.rima-v79-very-long)>.rima-challenge-copy{
+  font-size:clamp(20px,5.5vh,28px)!important
+ }
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-v79-stage-copy,
+ html body.pl:not(.pv).rima-live-landscape #ao>#su>#lv:not([hidden])>#stg.stage #cb.rima-v95-word-content.rima-v79-very-long>.rima-challenge-copy{
+  font-size:clamp(13px,3.6vw,17px)!important
+ }
+}
+</style>'''
+    if "</body>" not in html:
+        raise SystemExit("RIMALAB_STABILITY_FAIL: </body> ausente para ajuste responsivo")
+    html = html.replace("</body>", responsive_fit + "\n</body>", 1)
+
 html_path.write_text(html, encoding="utf-8")
 print("RIMALAB_STABILITY_OK: auto-skip com a chave correta e somente na fila ativa; timeouts reduzidos; texto longo com quebra real e escala estável.")
