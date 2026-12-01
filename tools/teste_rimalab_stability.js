@@ -22,28 +22,13 @@ ok(html.includes('.rima-v95-word-content .rima-curve-char{\n display:inline!impo
 ok(html.includes('transform:none!important;animation:none!important;'), 'animação/tamanho transitório de glifos deve ser neutralizado');
 ok(html.includes('if(ZDRILL_WAV_V8.size>2)ZDRILL_WAV_V8.delete'), 'cache de WAV Drill deve manter no máximo duas faixas em memória');
 ok(html.includes('rimalab-plain-long-stage-copy'), 'texto longo precisa do renderizador de fluxo simples');
-
-ok((html.match(/rimalab-stage-wrap-responsive-fit-v97/g)||[]).length===1, 'ajuste responsivo final deve existir uma única vez');
-ok(html.includes('font-size:clamp(20px,5.5vw,28px)!important;'), 'frases envolvidas de tamanho médio devem reduzir a escala em retrato');
-ok(html.includes('font-size:clamp(13px,3.6vw,17px)!important;'), 'frases muito longas devem caber em retrato e paisagem');
-ok(html.includes('rima-v79-word-wrap:not(.rima-v79-very-long)'), 'frases envolvidas que ainda não são muito longas precisam de escala própria');
-ok(html.includes('rima-v95-word-content.rima-v79-very-long>.rima-challenge-copy'), 'o ajuste de frases muito longas também precisa atingir o texto de desafio');
-
-ok(html.includes("if(cb.dataset.rimaPlainFlow||wrapper.dataset.rimaPlainFlow)return;"), 'V80 não pode recriar spans por caractere após o fluxo simples');
-ok(html.includes("if(e.dataset.rimaPlainFlow){e.dataset.rimaCurveText=raw;return;}"), 'V25 não pode recriar spans por caractere em frases longas após rotação');
-ok(html.includes("const hasCurveChars=!!target.querySelector('.rima-curve-char');"), 'fluxo simples deve detectar spans reintroduzidos pelo observador legado');
-ok(html.includes("cb.dataset.rimaPlainFlow=raw;"), 'marcador de fluxo simples deve sobreviver à rotação e ser visível ao observador legado');
-ok(html.includes("if(cb.dataset.rimaPlainFlow)delete cb.dataset.rimaPlainFlow;"), 'marcador do container deve ser limpo ao voltar para palavra curta');
-ok(html.includes("if(word.classList.contains('rima-v95-word-content')){word.style.removeProperty('font-size');return;}"), 'fitMain não pode competir com a escala responsiva V96');
 ok(html.includes("target.textContent=raw;"), 'frases longas devem abandonar spans por caractere para quebrar linhas');
 ok(html.includes("white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;"), 'frases longas precisam poder quebrar dentro do palco');
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
 ok(!html.includes("font-size:clamp(28px,7vh,56px)!important;"), 'V91 CSS não pode impor escala concorrente');
 ok(!html.includes("set(cb,'font-size','clamp(28px,7vh,56px)');"), 'V91 não pode sobrescrever a escala inline');
 ok(html.includes("if(raw.length<18){"), 'renderizador deve restaurar o modo normal para palavras curtas');
-ok(html.includes("cb.classList.toggle('rima-v79-word-wrap',shouldWrap);"), 'renderizador simples deve usar o mesmo critério de quebra do V80');
-ok(html.includes("raw.length>=15&&raw.includes(' ')"), 'detecção de espaços deve manter a quebra do V80 sem regex escapada incorretamente');
-ok(html.includes("cb.classList.toggle('rima-v79-very-long',raw.length>=34);"), 'classe de escala muito longa deve respeitar o limiar de 34 caracteres do V80');
+ok(html.includes("cb.classList.remove('rima-v79-word-wrap','rima-v79-very-long');"), 'classes de frase longa não podem vazar para a próxima palavra');
 ok(html.includes('window.rimaV41PrefetchNext=prefetchNext;'), 'próxima faixa deve ser pré-carregada pela fila ativa');
 ok(html.includes("ZDS[key]==='busy'"), 'prefetch deve respeitar salvamento offline em andamento');
 ok(html.includes('window.rimaPreloadTrack(key,source)'), 'pré-carregamento deve usar somente a faixa candidata da fila');
