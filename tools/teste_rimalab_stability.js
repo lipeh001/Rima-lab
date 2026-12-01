@@ -23,6 +23,7 @@ ok(html.includes('transform:none!important;animation:none!important;'), 'animaç
 ok(html.includes('overflow-wrap:anywhere!important;word-break:break-word!important;'), 'palavras longas devem poder quebrar sem transbordar');
 ok(html.includes('window.rimaV41PrefetchNext=prefetchNext;'), 'próxima faixa deve ser pré-carregada pela fila ativa');
 ok(html.includes('window.rimaPreloadTrack(key,source)'), 'pré-carregamento deve usar somente a faixa candidata da fila');
+ok(html.includes("if(queueKind==='category'&&item.cat!==ZS.s)continue;"), 'pré-carregamento nunca deve atravessar Boom bap, Trap ou Drill');
 ok(html.includes('RimaNative.baixar(k,src,0)'), 'pré-carregamento não pode salvar permanentemente nem alterar Favoritos');
 ok(html.includes("return preload.promise.then(readLocal).catch(()=>pull())"), 'seleção da próxima faixa deve reutilizar o prefetch em andamento');
 ok(html.includes("a.onplaying=()=>{zSetPL(1);try{if(window.rimaV41PrefetchNext)window.rimaV41PrefetchNext()}catch(e){}};"), 'prefetch deve começar depois do início real do áudio');
