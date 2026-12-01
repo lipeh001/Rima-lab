@@ -33,6 +33,7 @@ ok(html.includes("if(cb.dataset.rimaPlainFlow||wrapper.dataset.rimaPlainFlow)ret
 ok(html.includes("if(e.dataset.rimaPlainFlow){e.dataset.rimaCurveText=raw;return;}"), 'V25 não pode recriar spans por caractere em frases longas após rotação');
 ok(html.includes("const hasCurveChars=!!target.querySelector('.rima-curve-char');"), 'fluxo simples deve detectar spans reintroduzidos pelo observador legado');
 ok(html.includes("cb.dataset.rimaPlainFlow=raw;"), 'marcador de fluxo simples deve sobreviver à rotação e ser visível ao observador legado');
+ok(html.includes("if(cb.dataset.rimaPlainFlow)delete cb.dataset.rimaPlainFlow;"), 'marcador do container deve ser limpo ao voltar para palavra curta');
 ok(html.includes("if(word.classList.contains('rima-v95-word-content')){word.style.removeProperty('font-size');return;}"), 'fitMain não pode competir com a escala responsiva V96');
 ok(html.includes("target.textContent=raw;"), 'frases longas devem abandonar spans por caractere para quebrar linhas');
 ok(html.includes("white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;"), 'frases longas precisam poder quebrar dentro do palco');
