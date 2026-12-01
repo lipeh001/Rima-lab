@@ -91,7 +91,7 @@ prefetch_queue = """ function prefetchNext(){
   }
   if(!candidate)return false;
   const key=String(candidate.key||''),x=candidate.x;
-  if(!key||!x||ZLOCAL.has(key)||ZDL[key]||
+  if(!key||!x||ZLOCAL.has(key)||ZDL[key]||ZDS[key]==='busy'||
      (window.RIMA_PRELOADED&&window.RIMA_PRELOADED.has(key))||
      (window.RIMA_PRELOAD_WAIT&&window.RIMA_PRELOAD_WAIT.has(key)))return false;
   const source=(x[10]===true&&x[9])?String(x[9]):String(x[0]||'');
@@ -195,10 +195,10 @@ if "rimalab-next-track-prefetch" not in html:
  window.rimaPreloadTrack=function(key,source){
   const k=String(key||''),src=String(source||'');
   if(!k||!src||src.indexOf('rima-generated://')===0||
-     !(window.RimaNative&&typeof RimaNative.baixar==='function'))return Promise.resolve(false);
+     !(window.RimaNative&&typeof RimaNative.baixar==='function'))return false;
   if(ready.has(k))return Promise.resolve(true);
   if(pending.has(k))return pending.get(k).promise;
-  if(pending.size>=1)return Promise.resolve(false);
+  if(pending.size>=1)return false;
   let resolve,reject;
   const promise=new Promise((yes,no)=>{resolve=yes;reject=no});
   const entry={promise,resolve,reject,timer:null};
