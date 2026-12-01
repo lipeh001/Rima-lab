@@ -189,6 +189,22 @@ async function inspectVisual(page, label) {
     const selectorRect = visible(selector) ? rect(selector) : null;
     const stageSelectorOverlap = !!(stageRect && selectorRect && Math.min(stageRect.right, selectorRect.right) > Math.max(stageRect.x, selectorRect.x) + 2 && Math.min(stageRect.bottom, selectorRect.bottom) > Math.max(stageRect.y, selectorRect.y) + 2);
     const wordRect = visible(word) ? rect(word) : null;
+    const wordContent = word && word.firstElementChild;
+    const wordContentStyle = wordContent ? getComputedStyle(wordContent) : null;
+    const wordContentDiagnostics = wordContent ? {
+      tag: wordContent.tagName,
+      className: String(wordContent.className || ''),
+      rect: visible(wordContent) ? rect(wordContent) : null,
+      clientWidth: wordContent.clientWidth,
+      scrollWidth: wordContent.scrollWidth,
+      fontSize: wordContentStyle ? wordContentStyle.fontSize : '',
+      whiteSpace: wordContentStyle ? wordContentStyle.whiteSpace : '',
+      overflowWrap: wordContentStyle ? wordContentStyle.overflowWrap : '',
+      wordBreak: wordContentStyle ? wordContentStyle.wordBreak : '',
+      display: wordContentStyle ? wordContentStyle.display : '',
+      text: String(wordContent.innerText || wordContent.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 240)
+    } : null;
+    const wordText = word ? String(word.innerText || word.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 240) : '';
     const playerRect = playerVisible ? rect(player) : null;
     const wordOverflow = !!(visible(word) && word.scrollWidth > word.clientWidth + 2);
     const stagePlayerOverlap = !!(stageRect && playerRect && stageRect.bottom > playerRect.y + 2);
@@ -202,6 +218,8 @@ async function inspectVisual(page, label) {
       selector: selectorRect,
       stageSelectorOverlap: stageSelectorOverlap,
       word: wordRect,
+      wordText: wordText,
+      wordContent: wordContentDiagnostics,
       hints: hints ? rect(hints) : null,
       hintsVisible: hintVisible,
       hintChildCount: hintChildren.length,
