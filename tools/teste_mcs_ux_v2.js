@@ -202,9 +202,9 @@ async function inspectVisual(page, label) {
       overflowWrap: wordContentStyle ? wordContentStyle.overflowWrap : '',
       wordBreak: wordContentStyle ? wordContentStyle.wordBreak : '',
       display: wordContentStyle ? wordContentStyle.display : '',
-      text: String(wordContent.innerText || wordContent.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 240)
+      text: String(wordContent.innerText || wordContent.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 240)
     } : null;
-    const wordText = word ? String(word.innerText || word.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 240) : '';
+    const wordText = word ? String(word.innerText || word.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 240) : '';
     const playerRect = playerVisible ? rect(player) : null;
     const wordOverflow = !!(visible(word) && word.scrollWidth > word.clientWidth + 2);
     const stagePlayerOverlap = !!(stageRect && playerRect && stageRect.bottom > playerRect.y + 2);
@@ -310,7 +310,7 @@ async function selectTrack(page, rootSelector, index, actions, label, visual, er
       const state = window.ZS || {};
       return {
         rowCount: rows.length, targetIndex: index,
-        targetText: button ? String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\\s+/g, ' ').trim() : null,
+        targetText: button ? String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\s+/g, ' ').trim() : null,
         targetClasses: button ? button.className : null,
         selectedState: { k: state.k, i: state.i, s: state.s, name: state.name, key: state.key }
       };
@@ -328,7 +328,7 @@ async function selectTrack(page, rootSelector, index, actions, label, visual, er
       const state = window.ZS || {};
       return {
         rowCount: rows.length, targetIndex: index,
-        targetText: button ? String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\\s+/g, ' ').trim() : null,
+        targetText: button ? String(button.querySelector('b')?.textContent || button.textContent || '').replace(/\s+/g, ' ').trim() : null,
         targetClasses: button ? button.className : null,
         selectedState: { k: state.k, i: state.i, s: state.s, name: state.name, key: state.key }
       };
@@ -740,7 +740,7 @@ async function runPersona(browser, bot, globalCounters) {
     const categoryQueueTrack = await selectTrack(page, '#bp', Math.min(2, rowCount - 1), actions, 'catalog:select-category-queue-beat', visual, visualDefects, screenshots, bot, category);
     await waitFor(page, ({ category, expected }) => {
       const state = window.ZS;
-      const norm = value => String(value || '').normalize('NFKC').replace(/\\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+      const norm = value => String(value || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
       return !!state && state.k === 'lib' && state.s === category && norm(state.name) === norm(expected);
     }, { category: category, expected: categoryQueueTrack.title }, 'category-queue-selection-confirmed-in-setup', 7000);
     actions.push({ action: 'playlist:category-queue-start', result: 'queue-selection-confirmed-player-gated-in-setup', selectedBeat: categoryQueueTrack.title, playerControlsVisibleInSetup: playerControlsVisibleInSetup });
@@ -770,7 +770,7 @@ async function runPersona(browser, bot, globalCounters) {
     // The fixture is 20s long so playback does not end before that transition.
     await page.waitForFunction(() => {
       const word = document.querySelector('#lv #stg #cb');
-      const text = String(word && word.textContent || '').replace(/\\s+/g, ' ').trim();
+      const text = String(word && word.textContent || '').replace(/\s+/g, ' ').trim();
       const hints = window.__rimaExerciseHintsV76;
       return !!word && text.length > 0 && text !== '...' && text !== '🎧' &&
         Array.isArray(hints) && hints.length > 0;
