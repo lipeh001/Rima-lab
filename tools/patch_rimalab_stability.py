@@ -95,7 +95,7 @@ prefetch_queue = """ function prefetchNext(){
      (window.RIMA_PRELOAD_WAIT&&window.RIMA_PRELOAD_WAIT.has(key)))return false;
   const source=(x[10]===true&&x[9])?String(x[9]):String(x[0]||'');
   if(!source||source.startsWith('rima-generated://'))return false;
-  try{return !!(window.rimaPreloadTrack&&window.rimaPreloadTrack(key,source))}
+  try{const task=window.rimaPreloadTrack&&window.rimaPreloadTrack(key,source);if(task&&typeof task.catch==='function')task.catch(()=>{});return !!task}
   catch(_){return false}
  }
  window.rimaV41PrefetchNext=prefetchNext;
