@@ -879,7 +879,16 @@ jobs:
           test -x "$BUILD_TOOLS/aapt"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
-          grep -q 'Signer #1 certificate SHA-256 digest:' "$GITHUB_WORKSPACE/out/debug-signature-verification.txt"
+          python3 - "$GITHUB_WORKSPACE/out/debug-signature-verification.txt" <<'PY'
+import re, sys
+from pathlib import Path
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+pattern = r"^(?:Signer #1 certificate SHA-256 digest:|V2 Signer: certificate SHA-256 digest:)\\s*([0-9a-fA-F]{64})\\s*$"
+match = re.search(pattern, text, re.MULTILINE)
+if not match:
+    raise SystemExit("DEBUG_CERTIFICATE_SHA256_MISSING_OR_INVALID")
+print("DEBUG_CERTIFICATE_SHA256_OK:", match.group(1))
+PY
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee "$GITHUB_WORKSPACE/out/badging.txt"
           grep -q "versionCode='107'" "$GITHUB_WORKSPACE/out/badging.txt"
           grep -q "versionName='3.6.5'" "$GITHUB_WORKSPACE/out/badging.txt"
