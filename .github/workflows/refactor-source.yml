@@ -60,11 +60,11 @@ jobs:
             "$RUNNER_TEMP/rimalab-source/rimalab_current" \
             "$GITHUB_WORKSPACE/tools/teste_mcs_30.js"
           printf '\nout/\n' >> .gitignore
+          node tools/format_inline_blocks.mjs app/src/main/assets/rima-lab.html
           "$RUNNER_TEMP/rimalab-tools/node_modules/.bin/prettier" --write \
-            app/src/main/assets/rima-lab.css \
-            app/src/main/assets/rima-lab.js \
-            app/src/main/assets/rima-lab-features.js \
             tests/ux-personas.js tests/validate-source.mjs README.md
+          gradle wrapper --gradle-version 8.7
+          rm -rf tools
 
       - name: Validate source, version and catalog
         run: node tests/validate-source.mjs
@@ -77,7 +77,7 @@ jobs:
       - name: Build and verify Android APK
         run: |
           set -euo pipefail
-          gradle --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
@@ -91,7 +91,7 @@ jobs:
           sha256sum out/RimaLab-3.6.5-debug.apk > out/RimaLab-3.6.5-debug.apk.sha256
           zip -qr out/RimaLab-3.6.5-source.zip \
             README.md .gitignore build.gradle settings.gradle gradle.properties \
-            app tests .github/workflows/build.yml
+            gradlew gradlew.bat gradle app tests .github/workflows/build.yml
 
       - name: Commit the verified refactor to its working branch
         run: |
