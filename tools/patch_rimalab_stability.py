@@ -327,6 +327,25 @@ replace_once(
     "V80 não pode reintroduzir spans em frases de fluxo simples"
 )
 
+# Rotation can trigger the legacy V25 MutationObserver after the plain-flow renderer.
+# Preserve the curve for short words, but never let it recreate per-character spans for
+# a long phrase that has already been flattened for responsive wrapping.
+replace_once(
+    "const raw=(e.textContent||'').trim();if(!raw||e.dataset.rimaCurveText===raw)return;",
+    "const raw=(e.textContent||'').trim();if(!raw||e.dataset.rimaCurveText===raw)return;\\n  if(e.dataset.rimaPlainFlow){e.dataset.rimaCurveText=raw;return;}",
+    "V25 deve respeitar o fluxo simples de frases longas"
+)
+replace_once(
+    "if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;\\n   return;",
+    "if(target.dataset.rimaPlainFlow)delete target.dataset.rimaPlainFlow;\\n   if(cb.dataset.rimaPlainFlow)delete cb.dataset.rimaPlainFlow;\\n   return;",
+    "limpar marcador do fluxo simples ao voltar para palavra curta"
+)
+replace_once(
+    "if(target.dataset.rimaPlainFlow===raw)return;\\n  target.textContent=raw;\\n  target.dataset.rimaPlainFlow=raw;",
+    "const hasCurveChars=!!target.querySelector('.rima-curve-char');\\n  if(target.dataset.rimaPlainFlow===raw&&!hasCurveChars)return;\\n  target.textContent=raw;\\n  target.dataset.rimaPlainFlow=raw;\\n  cb.dataset.rimaPlainFlow=raw;",
+    "reaplicar fluxo simples se spans reaparecerem após rotação"
+)
+
 
 # Responsive fit for wrapped phrases. V96's generic 46px cap can dominate short-but-wrapped
 # challenge prompts, while V95's long-word rule can be overridden by the landscape shell.
