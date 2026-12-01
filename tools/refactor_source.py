@@ -74,14 +74,6 @@ if "versionCode 107" not in build or "versionName '3.6.5'" not in build or "sign
     raise SystemExit("Configuração Gradle não corresponde à 3.6.5 ou ainda contém chave local")
 gradle.write_text(build, encoding="utf-8")
 
-(repo / "app/src/main/res/drawable/ic_stat_beat.xml").write_text(
-    '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" '
-    'android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">'
-    '<path android:fillColor="#FFFFFF" android:pathData="M4,10h2v8H4zM8,6h2v12H8zM12,3h2v15h-2zM16,8h2v10h-2zM20,11h2v7h-2z"/>'
-    '</vector>',
-    encoding="utf-8",
-)
-
 (repo / "tests").mkdir(exist_ok=True)
 shutil.copy2(persona_source, repo / "tests" / "ux-personas.js")
 test_path = repo / "tests" / "ux-personas.js"
@@ -206,6 +198,15 @@ for child in list(source.iterdir()):
     else:
         shutil.copy2(child, dest)
 shutil.copytree(source / "app", repo / "app", dirs_exist_ok=True)
+
+(repo / "app/src/main/res/drawable/ic_stat_beat.xml").write_text(
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" '
+    'android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">'
+    '<path android:fillColor="#FFFFFF" android:pathData="M4,10h2v8H4zM8,6h2v12H8zM12,3h2v15h-2zM16,8h2v10h-2zM20,11h2v7h-2z"/>'
+    '</vector>',
+    encoding="utf-8",
+)
+
 
 shutil.rmtree(repo / "app" / "tools", ignore_errors=True)
 (repo / "app" / "rimalab.jks").unlink(missing_ok=True)
