@@ -124,6 +124,11 @@ replace_once(
     "finish(reject,new Error('tempo excedido ao recuperar beat salvo')),4000);",
     "timeout da recuperação local"
 )
+replace_once(
+    "if(ZDRILL_WAV_V8.size>3)ZDRILL_WAV_V8.delete(ZDRILL_WAV_V8.keys().next().value);",
+    "if(ZDRILL_WAV_V8.size>2)ZDRILL_WAV_V8.delete(ZDRILL_WAV_V8.keys().next().value);",
+    "limite de memória do cache de WAV Drill"
+)
 
 replace_once(
     "return saved?go().catch(()=>pull()):pull()}",
