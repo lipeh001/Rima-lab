@@ -8884,7 +8884,14 @@ function wStart() {
   if (introLine) introLine.textContent = WD.info;
   if (!ZS.auto && (zA || ZY.p)) {
     const tg = ZS.dt - 3 * br + LAT / 1000;
-    if (tg > zCur() + 2) {
+    const current = zCur();
+    const seekInProgress = !!zSk || zDrag > performance.now();
+    /* Se a análise terminou depois da virada, volta ao pré-roll alinhado; não inicia o treino atrasado. */
+    if (
+      tg > 0.05 &&
+      !seekInProgress &&
+      (tg > current + 2 || current >= ZS.dt - 0.04)
+    ) {
       try {
         zSeek(tg, 1);
       } catch (e) {}
