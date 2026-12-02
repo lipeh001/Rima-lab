@@ -19044,7 +19044,8 @@ try {
       );
   }
   function playRandomMix() {
-    /* A fila respeita a lista que está aberta: favoritos ou categoria selecionada. */
+    /* O V41 é o dono da fila efetiva do player; delega para não perder o escopo da playlist. */
+    if (typeof window.rimaV41PlayRandom === "function") return window.rimaV41PlayRandom();
     const source = favView ? fav.map(getTrack).filter(Boolean) : allTracks().filter((o) => o.cat === ZS.s);
     const tracks = source.filter((o) => o.x && o.x[0] && o.x[1]);
     if (!tracks.length) return;
@@ -19104,6 +19105,7 @@ try {
       return out;
     };
   window.rimaV29Random = playRandomMix;
+  window.rimaV29IsFavoritesView = () => favView;
   window.rimaV29ShowFavorites = showFavorites;
   window.rimaV29PlayFav = (k) => {
     queue = fav.slice();
@@ -21144,6 +21146,35 @@ body {
     const i = queue.findIndex((t) => t.i === index);
     playAt(i < 0 ? 0 : i);
   }
+  function playRandomActiveList() {
+    failedQueueKeys.clear();
+    const favoritesView =
+      typeof window.rimaV29IsFavoritesView === "function" && window.rimaV29IsFavoritesView();
+    if (favoritesView) {
+      const saved = new Set(readFav());
+      queue = tracks().filter((t) => saved.has(t.key));
+      queueKind = "favorites";
+    } else {
+      const activeCategory = ZS && ZS.s;
+      queue = tracks().filter((t) => t.cat === activeCategory);
+      queueKind = "category";
+    }
+    if (!queue || !queue.length) {
+      queue = null;
+      qIndex = 0;
+      queueKind = "";
+      return false;
+    }
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+    if (ZS) ZS.shuf = 1;
+    playAt(0);
+    syncQueueButtons();
+    return true;
+  }
+  window.rimaV41PlayRandom = playRandomActiveList;
   function syncQueueButtons() {
     const sh = $("#pwsh"),
       rp = $("#pwrp");
