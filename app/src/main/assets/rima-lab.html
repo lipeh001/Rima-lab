@@ -30700,14 +30700,14 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
 }
 
 /* Ajustes consolidados do palco e do seletor em telas estreitas e deitadas. */
-#lv:not([hidden]) #stg.stage #cb {
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content:not(.rima-v79-word-wrap) {
   letter-spacing: 0.075em !important;
   font-size: clamp(50px, 8.4vw, 96px) !important;
   line-height: 1.12 !important;
   padding-inline: 12px !important;
 }
 @media (orientation: portrait) {
-  #lv:not([hidden]) #stg.stage #cb {
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content:not(.rima-v79-word-wrap) {
     font-size: clamp(48px, 13vw, 84px) !important;
     letter-spacing: 0.045em !important;
   }
@@ -30739,7 +30739,7 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
   #lv:not([hidden]) > .card:not(.stage) .nw .bpa {
     flex: 0 0 auto !important;
   }
-  #lv:not([hidden]) #stg.stage #cb {
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content:not(.rima-v79-word-wrap) {
     font-size: clamp(38px, 5.2vw, 78px) !important;
     letter-spacing: 0.085em !important;
     padding-inline: 14px !important;
