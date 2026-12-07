@@ -30629,7 +30629,7 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
   window.rimaPlainLongStageCopyRefresh = schedule;
   schedule();
 })();
-</script>\n
+</script>
 
 
 
@@ -30735,7 +30735,6 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
       word.querySelector(":scope > .rima-v79-stage-copy") ||
       word.querySelector(":scope > .rima-challenge-copy") || word;
     const landscape = !!(mq && mq.matches);
-    const hasSpaces = /\s/u.test(raw);
     const availableWidth = Math.max(88, (word.clientWidth || stage.clientWidth) - 24);
     const availableHeight = Math.max(42, (word.clientHeight || stage.clientHeight * 0.34) - 8);
     const base = landscape
@@ -30745,18 +30744,19 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
     [word, target].forEach(function (el) {
       setImportant(el, "font-size", base.toFixed(1) + "px");
       setImportant(el, "letter-spacing", spacing);
-      setImportant(el, "white-space", hasSpaces ? "normal" : "nowrap");
+      setImportant(el, "white-space", "nowrap");
       setImportant(el, "overflow-wrap", "normal");
       setImportant(el, "word-break", "normal");
       setImportant(el, "hyphens", "none");
       setImportant(el, "line-height", "1.08");
     });
-    const tokens = target.querySelectorAll(".rima-v79-word-token");
-    let widestToken = 0;
-    tokens.forEach(function (token) {
-      widestToken = Math.max(widestToken, token.getBoundingClientRect().width || 0);
-    });
-    const width = widestToken || measureWidth(target) || target.scrollWidth || 1;
+    // Measure the complete phrase as one unbroken line, not just its widest word.
+    const width = Math.max(
+      measureWidth(target),
+      target.scrollWidth || 0,
+      word.scrollWidth || 0,
+      1
+    );
     const range = document.createRange();
     let height = base * 1.08;
     try {
@@ -30765,7 +30765,7 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
     } catch (_) {}
     const scale = Math.min(1, availableWidth / Math.max(1, width),
       availableHeight / Math.max(1, height));
-    const fitted = Math.max(18, base * scale * 0.97);
+    const fitted = Math.max(14, base * scale * 0.97);
     [word, target].forEach(function (el) {
       setImportant(el, "font-size", fitted.toFixed(1) + "px");
     });
