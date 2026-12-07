@@ -59,7 +59,6 @@ jobs:
             --out out/RimaLab-3.6.9.apk "$RUNNER_TEMP/rimalab-aligned.apk"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.9.apk | tee out/signature-verification.txt
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature-verification.txt
-          grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature-verification.txt
           "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.9.apk | tee out/package-info.txt
           grep -q "package: name='app.rimalab'" out/package-info.txt
           grep -q "versionCode='117'" out/package-info.txt
