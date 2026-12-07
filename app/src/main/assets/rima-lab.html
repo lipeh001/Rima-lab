@@ -11470,20 +11470,25 @@ class WAP {
   }
 }
 const zMono = (b) => {
-  // A análise de BPM/virada só precisa da janela inicial (o analisador
-  // já limita a busca de andamento a 130 s). Não copie a faixa inteira:
-  // em WebView móvel, uma cópia mono de vários minutos somada ao
-  // AudioBuffer estéreo e aos vetores do Worker pode esgotar a memória
-  // do renderer e encerrar o palco, especialmente em landscape.
+  // A análise mantém os mesmos 130 s, mas reduz a taxa de amostragem
+  // para cerca de 16 kHz. Isso corta em ~3x a memória transferida ao Worker
+  // sem reduzir a duração examinada nem alterar o áudio que está tocando.
+  const stride = Math.max(1, Math.round(b.sampleRate / 16000));
   const maxFrames = Math.ceil(b.sampleRate * 130);
-  const n = Math.min(b.length, maxFrames);
-  const o = new Float32Array(n),
-    ch = b.numberOfChannels;
+  const frames = Math.min(b.length, maxFrames);
+  const n = Math.ceil(frames / stride);
+  const samples = new Float32Array(n);
+  const ch = b.numberOfChannels;
   for (let c = 0; c < ch; c++) {
-    const d = b.getChannelData(c);
-    for (let i = 0; i < n; i++) o[i] += d[i] / ch;
+    const data = b.getChannelData(c);
+    for (let i = 0, j = 0; i < frames; i += stride, j++) {
+      const end = Math.min(frames, i + stride);
+      let sum = 0;
+      for (let k = i; k < end; k++) sum += data[k];
+      samples[j] += sum / (end - i) / ch;
+    }
   }
-  return o;
+  return { samples, sampleRate: b.sampleRate / stride };
 };
 const zSlug = (s) =>
   String(s)
@@ -11531,9 +11536,9 @@ const zFlash = (t) => {
 };
 /* A análise não pode bloquear a interface. O áudio e o palco começam com uma grade provisória; o Worker refina BPM/tempo 1 em segundo plano. */
 function zAnalyzeAsync(buf, hint, done) {
-  let samples;
+  let analysis;
   try {
-    samples = zMono(buf);
+    analysis = zMono(buf);
   } catch (e) {
     done(null);
     return function () {};
@@ -11575,7 +11580,10 @@ function zAnalyzeAsync(buf, hint, done) {
     worker = new Worker(url);
     worker.onmessage = (e) => finish(e.data);
     worker.onerror = () => finish(null);
-    worker.postMessage({ samples: samples.buffer, sr: buf.sampleRate, hint: hint || 0 }, [samples.buffer]);
+    worker.postMessage(
+      { samples: analysis.samples.buffer, sr: analysis.sampleRate, hint: hint || 0 },
+      [analysis.samples.buffer],
+    );
   } catch (e) {
     finish(null);
   }
