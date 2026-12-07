@@ -11470,8 +11470,14 @@ class WAP {
   }
 }
 const zMono = (b) => {
-  const n = b.length,
-    o = new Float32Array(n),
+  // A análise de BPM/virada só precisa da janela inicial (o analisador
+  // já limita a busca de andamento a 130 s). Não copie a faixa inteira:
+  // em WebView móvel, uma cópia mono de vários minutos somada ao
+  // AudioBuffer estéreo e aos vetores do Worker pode esgotar a memória
+  // do renderer e encerrar o palco, especialmente em landscape.
+  const maxFrames = Math.ceil(b.sampleRate * 130);
+  const n = Math.min(b.length, maxFrames);
+  const o = new Float32Array(n),
     ch = b.numberOfChannels;
   for (let c = 0; c < ch; c++) {
     const d = b.getChannelData(c);
