@@ -70,4 +70,4 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-# Build 3.6.8 with final single-word auto-fit and landscape sizing.
+# Build 3.6.8 with horizontal single-line fit and stable hint layout.
