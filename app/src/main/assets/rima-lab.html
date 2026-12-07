@@ -11732,18 +11732,41 @@ function zLocLoad(my, get, ck, hint, fall) {
       try {
         zBarUI();
       } catch (e) {}
-      let retryTimeoutId = 0;
+      let retryTimeoutId = 0,
+        rejectRetryCancel = null;
+      const cancelledRetry = new Promise((_, rej) => { rejectRetryCancel = rej; });
+      const cancelRetry = () => {
+        if (retryTimeoutId) clearTimeout(retryTimeoutId);
+        retryTimeoutId = 0;
+        if (rejectRetryCancel) {
+          const reject = rejectRetryCancel;
+          rejectRetryCancel = null;
+          reject(new Error("recuperação cancelada"));
+        }
+      };
+      zLoadCancel = cancelRetry;
+      const releaseRetry = () => {
+        if (retryTimeoutId) clearTimeout(retryTimeoutId);
+        retryTimeoutId = 0;
+        rejectRetryCancel = null;
+        if (zLoadCancel === cancelRetry) zLoadCancel = null;
+      };
       const retryTimeout = new Promise((_, rej) => {
-        retryTimeoutId = setTimeout(() => rej(new Error("tempo de recuperação excedido")), 45000);
+        retryTimeoutId = setTimeout(() => {
+          retryTimeoutId = 0;
+          if (zLoadCancel === cancelRetry) zLoadCancel = null;
+          rejectRetryCancel = null;
+          rej(new Error("tempo de recuperação excedido"));
+        }, 45000);
       });
-      Promise.race([Promise.resolve().then(() => zBeatGetFreshV74(ck)), retryTimeout])
+      Promise.race([Promise.resolve().then(() => zBeatGetFreshV74(ck)), retryTimeout, cancelledRetry])
         .then((ab) => {
-          clearTimeout(retryTimeoutId);
+          releaseRetry();
           return ctx.decodeAudioData(ab && ab.slice ? ab.slice(0) : ab);
         })
         .then(accept)
         .catch(() => {
-          clearTimeout(retryTimeoutId);
+          releaseRetry();
           finalFail();
         });
       return;
