@@ -11583,23 +11583,16 @@ function zLocLoad(my, get, ck, hint, fall) {
   const finalFail = () => {
     if (my != zTok) return;
     ZS.loadingAudio = 0;
-    try {
-      if (window.rimaV41AdvanceFailedTrack && window.rimaV41AdvanceFailedTrack(ck)) {
-        zMsg("");
-        try {
-          zBarUI();
-        } catch (e) {}
-        return;
-      }
-    } catch (e) {}
-    if (fall) fall();
-    zMsg("Esse beat não abriu. Escolha outra faixa.");
-    try {
-      zBarUI();
-    } catch (e) {}
+    // Uma falha de rede/decode não troca a faixa selecionada silenciosamente.
+    if (fall) {
+      try { fall(); } catch (e) {}
+    } else {
+      zMsg("Esse beat não abriu. Confira a conexão ou escolha outra faixa.");
+    }
+    try { zBarUI(); } catch (e) {}
   };
   const timeout = new Promise((_, rej) =>
-    setTimeout(() => rej(new Error("tempo de carregamento excedido")), 7500),
+    setTimeout(() => rej(new Error("tempo de carregamento excedido")), 50000),
   );
   const accept = (buf) => {
     if (my != zTok || !play) return;
@@ -11689,7 +11682,7 @@ function zLocLoad(my, get, ck, hint, fall) {
         zBarUI();
       } catch (e) {}
       const retryTimeout = new Promise((_, rej) =>
-        setTimeout(() => rej(new Error("tempo de recuperação excedido")), 6000),
+        setTimeout(() => rej(new Error("tempo de recuperação excedido")), 45000),
       );
       Promise.race([Promise.resolve().then(() => zBeatGetFreshV74(ck)), retryTimeout])
         .then((ab) => ctx.decodeAudioData(ab && ab.slice ? ab.slice(0) : ab))
@@ -15561,16 +15554,7 @@ function zKill() {
 function zFallback(msg) {
   zEC = [];
   if (!play) return;
-  try {
-    const failedKey = String((ZS && ZS.key) || "");
-    if (failedKey && window.rimaV41AdvanceFailedTrack && window.rimaV41AdvanceFailedTrack(failedKey)) {
-      window.__rimaLastAutoSkippedKey = failedKey;
-      zMsg("Beat indisponível. Procurando a próxima faixa…");
-      return;
-    }
-  } catch (e) {
-    window.__rimaQueueRecoveryError = String((e && e.message) || e);
-  }
+  // A fila só avança por ação do usuário ou pelo fim normal da faixa.
   const text = (msg || "Não foi possível carregar este beat.") + " Volte à lista e escolha outra faixa.";
   const live = document.getElementById("lv"),
     setup = document.getElementById("train-step-2");
@@ -17018,7 +17002,7 @@ function zBeatGet() {
           delete ZWAIT[k];
           rej(new Error("tempo excedido"));
         }
-      }, 6000);
+      }, 45000);
       ZWAIT[k] = [
         (v) => {
           if (settled) return;
@@ -17045,10 +17029,9 @@ function zBeatGet() {
       if (!ab || ab.byteLength < 128) throw new Error("arquivo local incompleto");
       return ab;
     });
-  if (saved || (window.RIMA_PRELOADED && window.RIMA_PRELOADED.has(k)))
-    return readLocal().catch(() => pull());
+  // Primeiro usa o MP3 em cache mesmo depois de reiniciar o app.
   if (preload) return preload.promise.then(readLocal).catch(() => pull());
-  return pull();
+  return readLocal().catch(() => pull());
 }
 function zBeatGetFreshV74(key) {
   const k = String(key || ZS.key || ""),
@@ -17077,7 +17060,7 @@ function zBeatGetFreshV74(key) {
       delete ZWAIT[k];
       fn(value);
     };
-    const timer = setTimeout(() => finish(reject, new Error("tempo excedido ao recuperar beat salvo")), 4000);
+    const timer = setTimeout(() => finish(reject, new Error("tempo excedido ao recuperar beat salvo")), 45000);
     ZWAIT[k] = [
       (v) => finish(resolve, v),
       (e) => finish(reject, e || new Error("falha ao recuperar beat salvo")),
@@ -23579,69 +23562,7 @@ body.pl:not(.pv) #lv:not([hidden]) > #stg.stage .v3bar {
   display: none !important;
 }
 </style>
-<script id="rimalab-shared-selector-orientation-runtime-v49">
-(function () {
-  "use strict";
-  const body = document.body,
-    lv = document.getElementById("lv"),
-    bar = document.getElementById("pbar");
-  const dockProps = [
-    "position",
-    "top",
-    "bottom",
-    "left",
-    "right",
-    "inset",
-    "transform",
-    "z-index",
-    "width",
-    "max-width",
-    "height",
-    "min-height",
-    "max-height",
-    "display",
-  ];
-  function landscape() {
-    return !!(
-      window.matchMedia && window.matchMedia("(orientation:landscape) and (min-width:560px)").matches
-    );
-  }
-  function live() {
-    return !!(lv && !lv.hidden);
-  }
-  function clearPortraitDock() {
-    if (!bar) return;
-    dockProps.forEach((k) => bar.style.removeProperty(k));
-    // Keep the original progress controls and markup intact. Only discard the
-    // inline geometry that the landscape dock wrote to this same player node.
-  }
-  function sync() {
-    const wide = landscape(),
-      active = wide && live() && body.classList.contains("pl") && !body.classList.contains("pv");
-    body.classList.toggle("rima-live-landscape", active);
-    document.documentElement.classList.toggle("rima-live-landscape", active);
-    if (!wide) clearPortraitDock();
-  }
-  function settle() {
-    requestAnimationFrame(sync);
-    setTimeout(sync, 120);
-    setTimeout(sync, 320);
-    setTimeout(sync, 620);
-  }
-  if (lv && window.MutationObserver)
-    new MutationObserver(settle).observe(lv, { attributes: true, attributeFilter: ["hidden"] });
-  window.addEventListener("resize", settle, { passive: true });
-  window.addEventListener("orientationchange", settle, { passive: true });
-  window.addEventListener("pageshow", settle, { passive: true });
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", settle, { passive: true });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) settle();
-  });
-  settle();
-  window.rimaV49SyncOrientation = sync;
-  window.rimaV49ClearPortraitPlayer = clearPortraitDock;
-})();
-</script>
+
 <style id="rimalab-final-layout-scroll-v50">
 /* Never allow horizontal page drift; vertical page/list scrolling remains enabled. */
 html,
@@ -23927,63 +23848,7 @@ main,
   }
 }
 </style>
-<script id="rimalab-final-layout-scroll-runtime-v50">
-(function () {
-  "use strict";
-  const body = document.body,
-    html = document.documentElement;
-  const lv = document.getElementById("lv");
-  function landscape() {
-    return !!(
-      window.matchMedia && window.matchMedia("(orientation:landscape) and (min-width:560px)").matches
-    );
-  }
-  function sync() {
-    const active =
-      landscape() && !!(lv && !lv.hidden) && body.classList.contains("pl") && !body.classList.contains("pv");
-    body.classList.toggle("rima-live-landscape", active);
-    html.classList.toggle("rima-live-landscape", active);
-    if (active) {
-      body.scrollLeft = 0;
-      html.scrollLeft = 0;
-    }
-  }
-  function settle() {
-    requestAnimationFrame(sync);
-    setTimeout(sync, 120);
-    setTimeout(sync, 320);
-  }
-  // Category chips are the single explicit way to leave Favorites in both selectors.
-  // V43 originally wired only #bp; #bq now uses the same close action.
-  document.addEventListener(
-    "click",
-    function (e) {
-      const chip =
-        e.target && e.target.closest ? e.target.closest("#bp .row .tag.chip,#bq .row .tag.chip") : null;
-      if (!chip) return;
-      const root = chip.closest("#bp,#bq");
-      if (
-        root &&
-        root.querySelector(":scope > .rima-v43-favlist") &&
-        typeof window.rimaV43ShowFavorites === "function"
-      ) {
-        window.rimaV43ShowFavorites(false);
-      }
-    },
-    true,
-  );
-  if (lv && window.MutationObserver)
-    new MutationObserver(settle).observe(lv, { attributes: true, attributeFilter: ["hidden"] });
-  window.addEventListener("resize", settle, { passive: true });
-  window.addEventListener("orientationchange", settle, { passive: true });
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", settle, { passive: true });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) settle();
-  });
-  settle();
-  window.rimaV50SyncLayout = sync;
-})();
-</script>
+
 
 <style id="rimalab-player-stage-gate-v51">
 /* The persistent player is unavailable during setup, including step 1 and step 2.
@@ -24008,85 +23873,71 @@ body:not(.rima-v51-player-eligible) #pbar * {
   pointer-events: none !important;
 }
 </style>
-<script id="rimalab-player-stage-gate-runtime-v51">
-(function () {
+<script id="rimalab-player-stage-gate-runtime-v51">(function () {
   "use strict";
-  const body = document.body,
-    lv = document.getElementById("lv"),
-    bar = document.getElementById("pbar");
-  if (!bar || !lv) return;
-  const dock = [
-    "position",
-    "top",
-    "bottom",
-    "left",
-    "right",
-    "inset",
-    "transform",
-    "z-index",
-    "width",
-    "max-width",
-    "height",
-    "min-height",
-    "max-height",
-  ];
-  function landscape() {
-    return (
-      !!(window.matchMedia && window.matchMedia("(orientation:landscape)").matches) ||
-      innerWidth > innerHeight
-    );
-  }
+  const body = document.body;
+  const lv = document.getElementById("lv");
+  if (!body || !lv) return;
+  let frame = 0;
+
   function sync() {
     const setup = document.getElementById("train-step-2");
-    const live =
-      !lv.hidden &&
-      (!setup || setup.hidden) &&
-      body.classList.contains("pl") &&
-      !body.classList.contains("pv") &&
+    const live = !lv.hidden && (!setup || setup.hidden) &&
+      body.classList.contains("pl") && !body.classList.contains("pv") &&
       !body.classList.contains("sy");
-    const setupPreview = !!(
-      setup &&
-      !setup.hidden &&
-      body.classList.contains("pl") &&
-      body.classList.contains("pv") &&
-      !body.classList.contains("sy")
-    );
-    const selectedTrack = !!(window.ZS && window.ZS.k === "lib" && String(window.ZS.key || "").trim());
+    const setupPreview = !!(setup && !setup.hidden &&
+      body.classList.contains("pl") && body.classList.contains("pv") &&
+      !body.classList.contains("sy"));
+    const selectedTrack = !!(window.ZS && ZS.k === "lib" && String(ZS.key || "").trim());
     const audio = body.classList.contains("rima-player-visible") || (live && selectedTrack);
     const eligible = (live || setupPreview) && audio;
-    body.classList.toggle("rima-v51-player-eligible", eligible);
-    if (!eligible) {
-      dock.forEach((k) => bar.style.removeProperty(k));
-      bar.style.setProperty("display", "none", "important");
-      bar.style.setProperty("visibility", "hidden", "important");
-      bar.style.setProperty("pointer-events", "none", "important");
-      return;
+    if (body.classList.contains("rima-v51-player-eligible") !== eligible) {
+      body.classList.toggle("rima-v51-player-eligible", eligible);
+      if (typeof window.rimaV91RefreshLiveLandscape === "function") {
+        window.rimaV91RefreshLiveLandscape();
+      }
     }
-    bar.style.removeProperty("display");
-    bar.style.removeProperty("visibility");
-    bar.style.removeProperty("pointer-events");
-    if (landscape() && typeof window.rimaV42DockPlayer === "function") window.rimaV42DockPlayer();
   }
-  function settle() {
-    requestAnimationFrame(sync);
-    setTimeout(sync, 100);
-    setTimeout(sync, 300);
+
+  function schedule() {
+    if (frame) return;
+    frame = requestAnimationFrame(function () {
+      frame = 0;
+      sync();
+    });
   }
-  if (window.MutationObserver) {
-    new MutationObserver(settle).observe(body, { attributes: true, attributeFilter: ["class"] });
-    new MutationObserver(settle).observe(lv, { attributes: true, attributeFilter: ["hidden", "class"] });
+
+  function wrap(name) {
+    const original = window[name];
+    if (typeof original !== "function" || original.__rimaV51StateOnly) return;
+    const wrapped = function () {
+      const result = original.apply(this, arguments);
+      schedule();
+      return result;
+    };
+    wrapped.__rimaV51StateOnly = true;
+    window[name] = wrapped;
   }
-  window.addEventListener("resize", settle, { passive: true });
-  window.addEventListener("orientationchange", settle, { passive: true });
-  window.addEventListener("pageshow", settle, { passive: true });
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", settle, { passive: true });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) settle();
-  });
-  settle();
+  ["zLP", "zBarUI", "zSetPL"].forEach(wrap);
+
+  let lastState = "";
+  function stateKey() {
+    return [body.classList.contains("pl"), body.classList.contains("pv"),
+      body.classList.contains("sy"), !!lv.hidden].join("|");
+  }
+  lastState = stateKey();
+  new MutationObserver(function () {
+    const next = stateKey();
+    if (next !== lastState) {
+      lastState = next;
+      schedule();
+    }
+  }).observe(body, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(schedule).observe(lv, { attributes: true, attributeFilter: ["hidden"] });
+
   window.rimaV51SyncPlayer = sync;
-})();
-</script>
+  schedule();
+})();</script>
 
 <style id="rimalab-landscape-navigation-touch-v52">
 /* Landscape setup regression: V36 hid navigation in landscape, while V51
@@ -29262,72 +29113,7 @@ body.rima-splash-active {
   }
 }
 </style>
-<script id="rimalab-horizontal-page-scroll-runtime-v85">
-(function () {
-  "use strict";
-  const mq = window.matchMedia && window.matchMedia("(orientation:landscape) and (min-width:360px)");
-  const body = document.body,
-    main = document.querySelector("body>main"),
-    lv = document.getElementById("lv");
-  function apply() {
-    if (
-      !mq ||
-      !mq.matches ||
-      !body.classList.contains("pl") ||
-      body.classList.contains("pv") ||
-      !lv ||
-      lv.hidden ||
-      !main
-    )
-      return;
-    const set = (el, k, v) => el && el.style.setProperty(k, v, "important");
-    set(main, "overflow-y", "auto");
-    set(main, "overflow-x", "hidden");
-    set(main, "touch-action", "pan-y");
-    set(lv, "position", "relative");
-    set(lv, "inset", "auto");
-    set(lv, "width", "100%");
-    set(lv, "height", "auto");
-    set(lv, "max-height", "none");
-    set(lv, "overflow", "visible");
-    set(lv, "display", "flex");
-    set(lv, "flex-direction", "column");
-    const stage = document.getElementById("stg");
-    if (stage && stage.parentElement === lv) {
-      ["left", "right", "transform", "float"].forEach((k) => stage.style.removeProperty(k));
-      set(stage, "width", "100%");
-      set(stage, "max-width", "none");
-      set(stage, "min-width", "0");
-    }
-  }
-  let queued = false;
-  const schedule = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      apply();
-    });
-  };
-  if (lv && window.MutationObserver)
-    new MutationObserver(schedule).observe(lv, { attributes: true, attributeFilter: ["hidden"] });
-  ["resize", "orientationchange", "pageshow"].forEach((e) =>
-    window.addEventListener(
-      e,
-      () => {
-        schedule();
-        setTimeout(schedule, 120);
-        setTimeout(schedule, 360);
-      },
-      { passive: true },
-    ),
-  );
-  if (mq && mq.addEventListener) mq.addEventListener("change", schedule);
-  schedule();
-  setTimeout(schedule, 180);
-  setTimeout(schedule, 650);
-})();
-</script>
+
 
 
 
@@ -30194,61 +29980,99 @@ body.rima-splash-active {
       set(nav, "pointer-events", "none");
     }
     if (pbar) {
-      set(pbar, "display", "flex");
-      set(pbar, "position", "fixed");
-      set(pbar, "left", "8px");
-      set(pbar, "right", "8px");
-      set(pbar, "bottom", "calc(6px + env(safe-area-inset-bottom,0px))");
-      set(pbar, "transform", "none");
-      set(pbar, "width", "auto");
-      set(pbar, "max-width", "none");
-      set(pbar, "height", "72px");
-      set(pbar, "min-height", "72px");
-      set(pbar, "max-height", "72px");
-      set(pbar, "margin", "0");
-      set(pbar, "z-index", "90");
-      set(pbar, "box-sizing", "border-box");
-      set(pbar, "overflow", "hidden");
+      const playerVisible = body.classList.contains("rima-v51-player-eligible") ||
+        body.classList.contains("rima-v93-live-stage-player");
+      if (playerVisible) {
+        set(pbar, "display", "flex");
+        set(pbar, "visibility", "visible");
+        set(pbar, "pointer-events", "auto");
+        set(pbar, "position", "fixed");
+        set(pbar, "left", "8px");
+        set(pbar, "right", "8px");
+        set(pbar, "bottom", "calc(6px + env(safe-area-inset-bottom,0px))");
+        set(pbar, "transform", "none");
+        set(pbar, "width", "auto");
+        set(pbar, "max-width", "none");
+        set(pbar, "height", "72px");
+        set(pbar, "min-height", "72px");
+        set(pbar, "max-height", "72px");
+        set(pbar, "margin", "0");
+        set(pbar, "z-index", "90");
+        set(pbar, "box-sizing", "border-box");
+        set(pbar, "overflow", "hidden");
+      } else {
+        set(pbar, "display", "none");
+        set(pbar, "pointer-events", "none");
+      }
     }
   }
-  let queued = false;
+  let frame = 0;
   function schedule() {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
+    if (frame) return;
+    frame = requestAnimationFrame(function () {
+      frame = 0;
       apply();
     });
   }
-  if (window.MutationObserver) {
-    new MutationObserver(schedule).observe(body, { attributes: true, attributeFilter: ["class"] });
-    new MutationObserver(schedule).observe(lv, {
-      attributes: true,
-      attributeFilter: ["hidden"],
-      childList: true,
-      subtree: true,
-    });
-    new MutationObserver(schedule).observe(stage, { childList: true, subtree: true, characterData: true });
+  function stateKey() {
+    return [
+      !!(mq && mq.matches),
+      body.classList.contains("pl"),
+      body.classList.contains("pv"),
+      body.classList.contains("sy"),
+      !!lv.hidden
+    ].join("|");
   }
-  ["resize", "orientationchange", "pageshow"].forEach((n) =>
-    window.addEventListener(
-      n,
-      () => {
-        schedule();
-        setTimeout(schedule, 120);
-        setTimeout(schedule, 360);
-      },
-      { passive: true },
-    ),
-  );
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", schedule, { passive: true });
-  if (mq && mq.addEventListener) mq.addEventListener("change", schedule);
+  let lastState = stateKey();
+  new MutationObserver(function () {
+    const next = stateKey();
+    if (next !== lastState) {
+      lastState = next;
+      schedule();
+    }
+  }).observe(body, { attributes: true, attributeFilter: ["class"] });
+
+  const layoutObserver = new MutationObserver(schedule);
+  layoutObserver.observe(lv, {
+    attributes: true,
+    attributeFilter: ["hidden"],
+    childList: true,
+    subtree: true
+  });
+  if (window.ResizeObserver) {
+    const resizeObserver = new ResizeObserver(schedule);
+    [ao, lv, stage, card].filter(Boolean).forEach(function (el) {
+      try { resizeObserver.observe(el); } catch (_) {}
+    });
+  }
+  ["resize", "orientationchange", "pageshow"].forEach(function (name) {
+    window.addEventListener(name, schedule, { passive: true });
+  });
+  if (mq) {
+    if (mq.addEventListener) mq.addEventListener("change", schedule);
+    else if (mq.addListener) mq.addListener(schedule);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", schedule, { passive: true });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) schedule();
+  });
+  document.addEventListener("click", function (e) {
+    const chip = e.target && e.target.closest
+      ? e.target.closest("#bp .row .tag.chip,#bq .row .tag.chip") : null;
+    if (!chip) return;
+    const root = chip.closest("#bp,#bq");
+    if (root && root.querySelector(":scope > .rima-v43-favlist") &&
+        typeof window.rimaV43ShowFavorites === "function") {
+      window.rimaV43ShowFavorites(false);
+    }
+  }, true);
+
   schedule();
-  setTimeout(schedule, 180);
-  setTimeout(schedule, 650);
   window.rimaV91RefreshLiveLandscape = schedule;
-})();
-</script>
+  window.rimaRefreshAfterRotation = schedule;
+})();</script>
 
 
 <style id="rimalab-live-stage-player-persistent-v93">
@@ -30648,7 +30472,7 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
       if (pending.get(k) !== entry) return;
       pending.delete(k);
       reject(new Error("prefetch excedeu o tempo limite"));
-    }, 7500);
+    }, 45000);
     pending.set(k, entry);
     try {
       RimaNative.baixar(k, src, 0);
@@ -30806,212 +30630,150 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
   schedule();
 })();
 </script>\n
-<style id="rimalab-v97-word-typography">
-/* V97: larger, more legible stage words in portrait and landscape. */
-/* Build refresh: final 3.6.6 portrait/landscape typography. */
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content:not(.rima-v79-word-wrap):not(.rima-v79-very-long) {
-  font-size: clamp(64px, 12vw, 104px) !important;
-  line-height: 1.12 !important;
-  letter-spacing: 0.065em !important;
-  padding-inline: 14px !important;
-  text-align: center !important;
-}
+
+
+
+
+
+
+
+
+
+
+<style id="rimalab-stage-word-fit-v100">
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
 #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap > .rima-v79-stage-copy,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap > .rima-challenge-copy {
-  font-size: clamp(30px, 5.8vh, 50px) !important;
-  line-height: 1.12 !important;
-  letter-spacing: 0.018em !important;
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 2px auto !important;
+  padding: 4px 8px !important;
+  overflow: hidden !important;
+  white-space: normal !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  hyphens: none !important;
+  text-wrap: balance !important;
+  text-align: center !important;
+  line-height: 1.08 !important;
 }
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long > .rima-v79-stage-copy,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long > .rima-challenge-copy {
-  font-size: clamp(20px, 4.5vw, 32px) !important;
-  letter-spacing: 0.005em !important;
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy {
+  display: block !important;
+  flex: 1 1 auto !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  white-space: inherit !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  hyphens: none !important;
+  text-align: center !important;
+  line-height: 1.08 !important;
+  text-wrap: balance !important;
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-v79-word-token {
+  display: inline-block !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
 }
 #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-curve-char {
   display: inline-block !important;
-  position: relative !important;
-  transform: translateY(var(--rima-curve-y, 0px)) !important;
-  transform-origin: 50% 100% !important;
-  letter-spacing: inherit !important;
   white-space: pre !important;
-}
-@media (orientation: landscape) and (min-width: 560px) and (max-height: 850px) {
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content:not(.rima-v79-word-wrap):not(.rima-v79-very-long) {
-    font-size: clamp(58px, 7.2vw, 96px) !important;
-    letter-spacing: 0.075em !important;
-    padding-inline: 18px !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content .rima-curve-char {
-    transform: none !important;
-  }
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  vertical-align: baseline !important;
 }
 </style>
-
-
-
-
-
-
-<style id="rimalab-v99-landscape-single-line">
-/* Horizontal stage only: one token stays on one line; hint chips keep their own row. */
-@media (orientation: landscape) and (min-width: 560px) {
-  html body.pl:not(.pv).rima-live-landscape
-  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content,
-  html body.pl:not(.pv).rima-live-landscape
-  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
-  html body.pl:not(.pv).rima-live-landscape
-  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content.rima-v79-very-long {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex: 1 1 0 !important;
-    min-height: 0 !important;
-    height: auto !important;
-    max-height: none !important;
-    width: 100% !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    overflow-wrap: normal !important;
-    word-break: keep-all !important;
-    text-wrap: nowrap !important;
-    letter-spacing: 0.012em !important;
-    line-height: 1.04 !important;
-    padding: 4px 8px !important;
-    margin: 2px auto !important;
-    box-sizing: border-box !important;
-  }
-  html body.pl:not(.pv).rima-live-landscape
-  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
-  html body.pl:not(.pv).rima-live-landscape
-  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy {
-    display: inline-block !important;
-    flex: 0 0 auto !important;
-    width: max-content !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    max-height: none !important;
-    white-space: nowrap !important;
-    overflow: visible !important;
-    overflow-wrap: normal !important;
-    word-break: keep-all !important;
-    text-wrap: nowrap !important;
-    font-size: inherit !important;
-    letter-spacing: 0.012em !important;
-    line-height: 1.04 !important;
-    text-align: center !important;
-  }
-  html body.pl:not(.pv).rima-live-landscape
-  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content .rima-curve-char {
-    display: inline-block !important;
-    white-space: nowrap !important;
-    overflow-wrap: normal !important;
-    word-break: keep-all !important;
-    position: static !important;
-    transform: none !important;
-    letter-spacing: inherit !important;
-  }
-}
-</style>
-
-<script id="rimalab-v99-landscape-word-fit">
+<script id="rimalab-stage-word-fit-v100-runtime">
 (function () {
   "use strict";
-  const word = document.getElementById("cb");
   const stage = document.getElementById("stg");
-  if (!word || !stage) return;
+  const word = document.getElementById("cb");
+  if (!stage || !word) return;
+  let frame = 0;
+  const mq = window.matchMedia && window.matchMedia("(orientation: landscape) and (min-width: 560px)");
 
-  let frameA = 0;
-  let frameB = 0;
-  let lastOrientation = "";
-
-  function isLandscape() {
-    return window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
-  }
-
-  function clearOwnedStyles() {
-    const target =
-      word.querySelector(":scope > .rima-v79-stage-copy") ||
-      word.querySelector(":scope > .rima-challenge-copy");
-    [word, target].filter(Boolean).forEach((el) => {
-      el.style.removeProperty("font-size");
-      el.style.removeProperty("white-space");
-      el.style.removeProperty("overflow-wrap");
-      el.style.removeProperty("word-break");
-      el.style.removeProperty("letter-spacing");
-    });
-  }
-
-  function fit() {
-    frameA = 0;
-    frameB = 0;
-    if (!word.isConnected || !stage.clientWidth) return;
-
-    if (!isLandscape()) {
-      if (lastOrientation === "landscape") clearOwnedStyles();
-      lastOrientation = "portrait";
-      return;
+  function setImportant(el, property, value) {
+    if (!el) return;
+    if (el.style.getPropertyValue(property) !== value ||
+        el.style.getPropertyPriority(property) !== "important") {
+      el.style.setProperty(property, value, "important");
     }
-    lastOrientation = "landscape";
-
-    const raw = String(word.textContent || "").replace(/\u00a0/g, " ").trim();
-    if (!raw || /\s/u.test(raw)) {
-      clearOwnedStyles();
-      return;
-    }
-
-    const target =
-      word.querySelector(":scope > .rima-v79-stage-copy") ||
-      word.querySelector(":scope > .rima-challenge-copy") ||
-      word;
-
-    // The hint row (#rm) is a separate flex item; measure the actual remaining word area.
-    const availableWidth = Math.max(80, word.clientWidth - 28);
-    const availableHeight = Math.max(36, Math.min(word.clientHeight - 8, stage.clientHeight * 0.34));
-    const base = Math.min(70, Math.max(40, availableHeight * 0.78));
-
-    [word, target].forEach((el) => {
-      el.style.setProperty("white-space", "nowrap", "important");
-      el.style.setProperty("overflow-wrap", "normal", "important");
-      el.style.setProperty("word-break", "keep-all", "important");
-      el.style.setProperty("letter-spacing", "0.012em", "important");
-      el.style.setProperty("font-size", base.toFixed(1) + "px", "important");
-    });
-
+  }
+  function measureWidth(el) {
+    if (!el) return 0;
     const range = document.createRange();
     try {
-      range.selectNodeContents(target);
-    } catch (_) {
-      return;
-    }
-    let rect = range.getBoundingClientRect();
-    let measuredWidth = rect.width || target.scrollWidth || word.scrollWidth;
-    let measuredHeight = rect.height || base * 1.04;
-
-    let scale = Math.min(
-      1,
-      availableWidth / Math.max(1, measuredWidth),
-      availableHeight / Math.max(1, measuredHeight),
-    );
-    const fitted = Math.max(28, base * scale * 0.96);
-    [word, target].forEach((el) =>
-      el.style.setProperty("font-size", fitted.toFixed(1) + "px", "important"),
-    );
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width || el.scrollWidth || 0;
+    } catch (_) { return el.scrollWidth || 0; }
   }
-
-  function schedule() {
-    if (frameA) cancelAnimationFrame(frameA);
-    if (frameB) cancelAnimationFrame(frameB);
-    // Wait for the orientation/layout reflow before measuring, avoiding the grow-then-shrink flash.
-    frameA = requestAnimationFrame(() => {
-      frameA = 0;
-      frameB = requestAnimationFrame(fit);
+  function fit() {
+    frame = 0;
+    if (!word.isConnected || !stage.clientWidth) return;
+    const raw = String(word.textContent || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+    if (!raw) return;
+    const target =
+      word.querySelector(":scope > .rima-v79-stage-copy") ||
+      word.querySelector(":scope > .rima-challenge-copy") || word;
+    const landscape = !!(mq && mq.matches);
+    const hasSpaces = /\s/u.test(raw);
+    const availableWidth = Math.max(88, (word.clientWidth || stage.clientWidth) - 24);
+    const availableHeight = Math.max(42, (word.clientHeight || stage.clientHeight * 0.34) - 8);
+    const base = landscape
+      ? Math.max(40, Math.min(68, availableHeight * 0.78))
+      : Math.max(48, Math.min(84, availableHeight * 0.72));
+    const spacing = landscape ? "0.018em" : "0.045em";
+    [word, target].forEach(function (el) {
+      setImportant(el, "font-size", base.toFixed(1) + "px");
+      setImportant(el, "letter-spacing", spacing);
+      setImportant(el, "white-space", hasSpaces ? "normal" : "nowrap");
+      setImportant(el, "overflow-wrap", "normal");
+      setImportant(el, "word-break", "normal");
+      setImportant(el, "hyphens", "none");
+      setImportant(el, "line-height", "1.08");
+    });
+    const tokens = target.querySelectorAll(".rima-v79-word-token");
+    let widestToken = 0;
+    tokens.forEach(function (token) {
+      widestToken = Math.max(widestToken, token.getBoundingClientRect().width || 0);
+    });
+    const width = widestToken || measureWidth(target) || target.scrollWidth || 1;
+    const range = document.createRange();
+    let height = base * 1.08;
+    try {
+      range.selectNodeContents(target);
+      height = Math.max(height, range.getBoundingClientRect().height || 0);
+    } catch (_) {}
+    const scale = Math.min(1, availableWidth / Math.max(1, width),
+      availableHeight / Math.max(1, height));
+    const fitted = Math.max(18, base * scale * 0.97);
+    [word, target].forEach(function (el) {
+      setImportant(el, "font-size", fitted.toFixed(1) + "px");
     });
   }
-
+  function schedule() {
+    if (frame) return;
+    frame = requestAnimationFrame(fit);
+  }
   const mutation = new MutationObserver(schedule);
   mutation.observe(word, { childList: true, subtree: true, characterData: true });
   if (window.ResizeObserver) {
@@ -31021,6 +30783,9 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
   }
   window.addEventListener("resize", schedule, { passive: true });
   window.addEventListener("orientationchange", schedule, { passive: true });
+  window.addEventListener("pageshow", schedule, { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", schedule, { passive: true });
+  window.rimaFitStageWord = schedule;
   schedule();
 })();
 </script>

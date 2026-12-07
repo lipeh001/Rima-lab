@@ -54,20 +54,20 @@ jobs:
             --ks "$KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out out/RimaLab-3.6.8.apk "$RUNNER_TEMP/rimalab-aligned.apk"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.8.apk | tee out/signature-verification.txt
+            --out out/RimaLab-3.6.9.apk "$RUNNER_TEMP/rimalab-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.9.apk | tee out/signature-verification.txt
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature-verification.txt
           grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature-verification.txt
-          "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.8.apk | tee out/package-info.txt
+          "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.9.apk | tee out/package-info.txt
           grep -q "package: name='app.rimalab'" out/package-info.txt
-          grep -q "versionCode='111'" out/package-info.txt
-          grep -q "versionName='3.6.8'" out/package-info.txt
-          sha256sum out/RimaLab-3.6.8.apk > out/RimaLab-3.6.8.apk.sha256
+          grep -q "versionCode='112'" out/package-info.txt
+          grep -q "versionName='3.6.9'" out/package-info.txt
+          sha256sum out/RimaLab-3.6.9.apk > out/RimaLab-3.6.9.apk.sha256
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RimaLab-3.6.8-release
+          name: RimaLab-3.6.9-release
           path: out/*
           if-no-files-found: error
 
-# Build 3.6.8 with horizontal single-line fit and stable hint layout.
+# Build 3.6.9 with horizontal single-line fit and stable hint layout.
