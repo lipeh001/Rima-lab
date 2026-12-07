@@ -360,6 +360,9 @@ public class MainActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     private void createWebView() {
         web = new WebView(this);
+        // Enquanto a tela está visível, mantenha o renderer do WebView em
+        // prioridade vinculada para evitar descarte pelo sistema durante o palco.
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true);
         web.setBackgroundColor(Color.parseColor("#0B0B0C"));
         setContentView(web);
 
