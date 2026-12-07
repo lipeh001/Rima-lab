@@ -11117,11 +11117,11 @@ function rimaDrop(x, sr, bpm, g0, th) {
     return t / (b - a);
   };
   for (let k = 0; k <= kmax; k++) {
-    if (!(fu[k] >= th && fu[k + 1] >= th && fu[k + 2] >= th && fu[k + 3] >= th)) continue;
+    if (!(fu[k] >= th && fu[k + 1] >= th && fu[k + 2] >= th)) continue;
     if (k > 0) {
       const pre = mm(Math.max(0, k - 4), k),
         cur = mm(k, k + 4);
-      if (pre > 0.55 * cur) continue;
+      if (pre > 0.78 * cur) continue;
     }
     return { k: k, t: g0 + k * B };
   }
@@ -11673,35 +11673,28 @@ function zLocLoad(my, get, ck, hint, fall) {
     const cached = ck && zAnGet(ck, buf.duration);
     ZS.analysisCached = !!cached;
     const provisional = cached ? seguro(cached) : { bpm: hint || 90, g0: 0, drop: -1 };
-    try {
-      ZS.dp = 1;
-      zGridSet(my, provisional);
-    } catch (e) {
+    // Sem cache: não inicia o relógio do palco com BPM/phase chutados.
+    // Primeiro conclui a análise do áudio; só então fixa a grade e começa a tocar.
+    if (cached) {
       try {
         ZS.dp = 1;
-        zGridSet(my, { bpm: 90, g0: 0, drop: -1 });
-      } catch (e2) {
+        zGridSet(my, provisional);
+      } catch (e) {
         ZS.dp = 0;
-        zMsg("Beat carregado. Ajustando a grade básica.");
+        zMsg("Não foi possível preparar a grade deste beat.");
       }
-    }
-    try {
-      const p = a.play();
-      if (p && p.catch)
-        p.catch(() => {
-          if (my == zTok) finalFail();
-        });
-    } catch (e) {
-      finalFail();
-      return;
-    }
-    try {
-      zBarUI();
-    } catch (e) {}
-    if (cached) {
+      try {
+        const p = a.play();
+        if (p && p.catch) p.catch(() => { if (my == zTok) finalFail(); });
+      } catch (e) { finalFail(); return; }
+      try { zBarUI(); } catch (e) {}
       ZS.analysisCached = 1;
       return;
     }
+    ZS.dp = 1;
+    ZS.analysisCached = 0;
+    zMsg("Analisando o ritmo para sincronizar o palco...");
+    try { zBarUI(); } catch (e) {}
     if (ck && ZANALYZING.has(ck)) {
       ZS.dp = 0;
       zBarUI();
@@ -11724,17 +11717,21 @@ function zLocLoad(my, get, ck, hint, fall) {
         an ? "ok" : "fallback",
       );
       if (my != zTok || !play) return;
-      if (an && WD && WD.ph === 0 && WD.nw === 0) {
-        try {
-          ZS.dp = 1;
-          zGridSet(my, finalAn);
-        } catch (e) {
-          ZS.dp = 0;
-        }
-      } else {
+      // A grade final é aplicada antes do áudio iniciar; não há fase provisória
+      // competindo com a análise nem correção tardia depois do primeiro round.
+      try {
+        ZS.dp = 1;
+        zGridSet(my, finalAn);
+      } catch (e) {
         ZS.dp = 0;
-        zBarUI();
+        zMsg("Falha ao sincronizar; usando a grade básica.");
+        try { ZS.dp = 1; zGridSet(my, provisional); } catch (_) { ZS.dp = 0; }
       }
+      try {
+        const p = a.play();
+        if (p && p.catch) p.catch(() => { if (my == zTok) finalFail(); });
+      } catch (e) { finalFail(); return; }
+      try { zBarUI(); } catch (e) {}
     });
     zAnalysisCancel = cancelAnalysis;
   };
