@@ -4,11 +4,13 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -19,6 +21,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.RenderProcessGoneDetail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -28,6 +31,9 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.concurrent.ConcurrentHashMap;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -122,7 +128,117 @@ public class MainActivity extends Activity {
             c.setRequestProperty("User-Agent", "RimaLab/1.0 (Android)");
             return c;
         }
-        private void js(final String code) { web.post(new Runnable() { @Override public void run() { web.evaluateJavascript(code, null); } }); }
+        private final Map<String, Object> downloadLocks = new ConcurrentHashMap<String, Object>();
+        private static final int TEMP_CACHE_MAX_FILES = 12;
+        private static final long TEMP_CACHE_MAX_BYTES = 160L * 1024 * 1024;
+
+        private boolean audioFileOk(File file) {
+            return file != null && file.isFile() && file.length() >= 20000;
+        }
+
+        private void copyAudioFile(File source, File destination) throws Exception {
+            if (!audioFileOk(source)) throw new Exception("cache inválido");
+            File part = new File(destination.getParentFile(),
+                    destination.getName() + "." + Thread.currentThread().getId() + ".copy.part");
+            try (InputStream in = new FileInputStream(source);
+                 FileOutputStream out = new FileOutputStream(part)) {
+                byte[] buf = new byte[16384];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    total += n;
+                    if (total > 80L * 1024 * 1024) throw new Exception("grande");
+                }
+            } catch (Exception e) {
+                part.delete();
+                throw e;
+            }
+            if (!audioFileOk(part)) {
+                part.delete();
+                throw new Exception("cópia incompleta");
+            }
+            if (destination.exists() && !destination.delete()) {
+                part.delete();
+                throw new Exception("não foi possível substituir o cache");
+            }
+            if (!part.renameTo(destination)) {
+                part.delete();
+                throw new Exception("não foi possível concluir a cópia");
+            }
+            destination.setLastModified(System.currentTimeMillis());
+        }
+
+        private void trimTemporaryAudioCache(File keep) {
+            File[] files = dirT().listFiles((dir, name) -> name.toLowerCase().endsWith(".mp3"));
+            if (files == null || files.length == 0) return;
+            Arrays.sort(files, new Comparator<File>() {
+                @Override public int compare(File a, File b) {
+                    return Long.compare(a.lastModified(), b.lastModified());
+                }
+            });
+            long total = 0;
+            int count = 0;
+            for (File file : files) {
+                if (file.isFile()) {
+                    total += file.length();
+                    count++;
+                }
+            }
+            for (File file : files) {
+                if (count <= TEMP_CACHE_MAX_FILES && total <= TEMP_CACHE_MAX_BYTES) break;
+                if (keep != null && file.equals(keep)) continue;
+                long size = file.length();
+                if (file.delete()) {
+                    count--;
+                    total -= size;
+                }
+            }
+        }
+
+        private void downloadAudioFile(String id, String url, File destination) throws Exception {
+            HttpURLConnection connection = null;
+            File part = new File(destination.getParentFile(),
+                    id + "." + Thread.currentThread().getId() + ".part");
+            try {
+                connection = abrir(url);
+                int status = connection.getResponseCode();
+                if (status != 200) throw new Exception("http " + status);
+                long total = 0;
+                try (InputStream in = connection.getInputStream();
+                     FileOutputStream out = new FileOutputStream(part)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        total += n;
+                        if (total > 80L * 1024 * 1024) throw new Exception("grande");
+                    }
+                }
+                if (total < 20000 || !audioFileOk(part)) throw new Exception("vazio");
+                if (destination.exists() && !destination.delete()) {
+                    throw new Exception("não foi possível substituir o beat");
+                }
+                if (!part.renameTo(destination)) {
+                    copyAudioFile(part, destination);
+                    part.delete();
+                }
+                destination.setLastModified(System.currentTimeMillis());
+            } catch (Exception e) {
+                part.delete();
+                throw e;
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }
+
+        private void js(final String code) {
+            final WebView target = web;
+            if (target == null) return;
+            target.post(new Runnable() { @Override public void run() {
+                if (web == target) target.evaluateJavascript(code, null);
+            }});
+        }
         // chave (client_id) do Jamendo, guardada em assets/jamendo.txt
         @JavascriptInterface public String chave() {
             try {
@@ -172,45 +288,54 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void baixar(final String id, final String url, final int perm) {
             new Thread(new Runnable() { @Override public void run() {
                 String st = "erro";
-                File tmp = null;
-                try {
-                    if (!okId(id) || !okUrl(url)) throw new Exception("link");
-                    File dest = new File(perm == 1 ? dirP() : dirT(), id + ".mp3");
-                    if (perm != 1) {
-                        // Cache temporário limitado a uma faixa, usado apenas como fallback de sessão.
-                        File[] velhos = dirT().listFiles();
-                        if (velhos != null) for (File f : velhos) {
-                            if (!f.equals(dest)) f.delete();
+                if (okId(id) && okUrl(url)) {
+                    // Uma operação por ID impede que download e prefetch truncem o mesmo arquivo.
+                    Object lock = downloadLocks.computeIfAbsent(id, key -> new Object());
+                    synchronized (lock) {
+                        try {
+                            File permanent = new File(dirP(), id + ".mp3");
+                            File temporary = new File(dirT(), id + ".mp3");
+                            if (audioFileOk(permanent)) {
+                                permanent.setLastModified(System.currentTimeMillis());
+                                st = "ok";
+                            } else if (perm == 1 && audioFileOk(temporary)) {
+                                // Promove do cache de sessão para offline sem baixar novamente.
+                                copyAudioFile(temporary, permanent);
+                                st = "ok";
+                            } else {
+                                File destination = perm == 1 ? permanent : temporary;
+                                if (audioFileOk(destination)) {
+                                    destination.setLastModified(System.currentTimeMillis());
+                                    st = "ok";
+                                } else {
+                                    if (destination.exists()) destination.delete();
+                                    downloadAudioFile(id, url, destination);
+                                    st = "ok";
+                                }
+                            }
+                            if (perm != 1 && "ok".equals(st) && !audioFileOk(permanent)) {
+                                trimTemporaryAudioCache(temporary);
+                            }
+                        } catch (Exception e) {
+                            st = "erro";
                         }
                     }
-                    if (dest.exists() && dest.length() > 20000) { dest.setLastModified(System.currentTimeMillis()); st = "ok"; }
-                    else {
-                        HttpURLConnection d = abrir(url);
-                        if (d.getResponseCode() != 200) throw new Exception("http " + d.getResponseCode());
-                        tmp = new File(dest.getParentFile(), id + ".part");
-                        InputStream di = d.getInputStream();
-                        FileOutputStream fo = new FileOutputStream(tmp);
-                        byte[] buf = new byte[16384]; int n; long tot = 0;
-                        while ((n = di.read(buf)) > 0) { fo.write(buf, 0, n); tot += n; if (tot > 80L * 1024 * 1024) throw new Exception("grande"); }
-                        fo.close(); di.close(); d.disconnect();
-                        if (tot < 20000) throw new Exception("vazio");
-                        dest.delete();
-                        if (!tmp.renameTo(dest)) throw new Exception("salvar");
-                        st = "ok";
-                    }
-                } catch (Exception e) { if (tmp != null) tmp.delete(); }
+                }
                 js("window.__dl(" + JSONObject.quote(id) + "," + JSONObject.quote(st) + "," + perm + ")");
             }}).start();
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         inst = this;
-        // A permissão de notificações só é solicitada quando o usuário inicia a reprodução.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        createWebView();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void createWebView() {
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0B0B0C"));
         setContentView(web);
@@ -243,6 +368,24 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != web) {
+                    view.destroy();
+                    return true;
+                }
+                try {
+                    if (view.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) view.getParent()).removeView(view);
+                    }
+                } catch (Exception ignored) {}
+                web = null;
+                view.destroy();
+                // Recupera o palco se o processo Chromium encerrar inesperadamente.
+                createWebView();
+                return true;
+            }
+
             // Beats embutidos: a página pede https://appassets.androidplatform.net/beats/NOME.mp3 e o app entrega o arquivo em assets/beats
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -299,6 +442,21 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             web.loadData("Erro ao abrir o app: " + e, "text/plain", "UTF-8");
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        final WebView current = web;
+        if (current == null) return;
+        current.post(new Runnable() { @Override public void run() {
+            if (web != current) return;
+            current.requestLayout();
+            current.invalidate();
+            current.evaluateJavascript(
+                "window.rimaRefreshAfterRotation&&rimaRefreshAfterRotation()", null
+            );
+        }});
     }
 
     // Botão voltar do Android: primeiro volta dentro do app (tela de treino/batalha); só minimiza se não houver pra onde voltar.
