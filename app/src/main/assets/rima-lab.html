@@ -30852,78 +30852,133 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
 </style>
 
 
-<style id="rimalab-v98-word-fit">
-/* V98: keep every single-word prompt on one line and scale it to the stage width. */
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy {
-  box-sizing: border-box !important;
-  font-size: clamp(64px, 14vw, 104px) !important;
-  line-height: 1.08 !important;
-  letter-spacing: 0.035em !important;
-  text-align: center !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-}
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap > .rima-v79-stage-copy,
-#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap > .rima-challenge-copy {
-  font-size: clamp(64px, 14vw, 104px) !important;
-  letter-spacing: 0.025em !important;
-  overflow-wrap: normal !important;
-  word-break: normal !important;
-}
+
+
+
+
+<style id="rimalab-v99-landscape-single-line">
+/* Horizontal stage only: one token stays on one line; hint chips keep their own row. */
 @media (orientation: landscape) and (min-width: 560px) {
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy,
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
-  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long {
-    font-size: clamp(70px, 6.2vw, 100px) !important;
-    letter-spacing: 0.045em !important;
+  html body.pl:not(.pv).rima-live-landscape
+  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content,
+  html body.pl:not(.pv).rima-live-landscape
+  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
+  html body.pl:not(.pv).rima-live-landscape
+  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content.rima-v79-very-long {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    text-wrap: nowrap !important;
+    letter-spacing: 0.012em !important;
+    line-height: 1.04 !important;
+    padding: 4px 8px !important;
+    margin: 2px auto !important;
+    box-sizing: border-box !important;
+  }
+  html body.pl:not(.pv).rima-live-landscape
+  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
+  html body.pl:not(.pv).rima-live-landscape
+  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy {
+    display: inline-block !important;
+    flex: 0 0 auto !important;
+    width: max-content !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    text-wrap: nowrap !important;
+    font-size: inherit !important;
+    letter-spacing: 0.012em !important;
+    line-height: 1.04 !important;
+    text-align: center !important;
+  }
+  html body.pl:not(.pv).rima-live-landscape
+  #ao > #su > #lv:not([hidden]) > #stg.stage #cb.rima-v95-word-content .rima-curve-char {
+    display: inline-block !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    position: static !important;
+    transform: none !important;
+    letter-spacing: inherit !important;
   }
 }
 </style>
-<script id="rimalab-v98-single-word-autofit">
+
+<script id="rimalab-v99-landscape-word-fit">
 (function () {
   "use strict";
   const word = document.getElementById("cb");
   const stage = document.getElementById("stg");
   if (!word || !stage) return;
 
-  let frame = 0;
-  function fitSingleWord() {
-    frame = 0;
+  let frameA = 0;
+  let frameB = 0;
+  let lastOrientation = "";
+
+  function isLandscape() {
+    return window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
+  }
+
+  function clearOwnedStyles() {
+    const target =
+      word.querySelector(":scope > .rima-v79-stage-copy") ||
+      word.querySelector(":scope > .rima-challenge-copy");
+    [word, target].filter(Boolean).forEach((el) => {
+      el.style.removeProperty("font-size");
+      el.style.removeProperty("white-space");
+      el.style.removeProperty("overflow-wrap");
+      el.style.removeProperty("word-break");
+      el.style.removeProperty("letter-spacing");
+    });
+  }
+
+  function fit() {
+    frameA = 0;
+    frameB = 0;
     if (!word.isConnected || !stage.clientWidth) return;
 
+    if (!isLandscape()) {
+      if (lastOrientation === "landscape") clearOwnedStyles();
+      lastOrientation = "portrait";
+      return;
+    }
+    lastOrientation = "landscape";
+
     const raw = String(word.textContent || "").replace(/\u00a0/g, " ").trim();
+    if (!raw || /\s/u.test(raw)) {
+      clearOwnedStyles();
+      return;
+    }
+
     const target =
       word.querySelector(":scope > .rima-v79-stage-copy") ||
       word.querySelector(":scope > .rima-challenge-copy") ||
       word;
-    if (!raw) return;
 
-    // Only single tokens are forced to one line. Phrases can still wrap between words.
-    if (/\s/u.test(raw)) {
-      [word, target].forEach((el) => {
-        el.style.removeProperty("font-size");
-        el.style.removeProperty("white-space");
-        el.style.removeProperty("overflow-wrap");
-        el.style.removeProperty("word-break");
-      });
-      return;
-    }
-
-    const landscape = window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
-    const base = landscape ? 92 : 98;
-    const available = Math.max(80, Math.min(word.clientWidth || stage.clientWidth, stage.clientWidth) - 34);
+    // The hint row (#rm) is a separate flex item; measure the actual remaining word area.
+    const availableWidth = Math.max(80, word.clientWidth - 28);
+    const availableHeight = Math.max(36, Math.min(word.clientHeight - 8, stage.clientHeight * 0.34));
+    const base = Math.min(70, Math.max(40, availableHeight * 0.78));
 
     [word, target].forEach((el) => {
       el.style.setProperty("white-space", "nowrap", "important");
       el.style.setProperty("overflow-wrap", "normal", "important");
-      el.style.setProperty("word-break", "normal", "important");
-      el.style.setProperty("font-size", base + "px", "important");
+      el.style.setProperty("word-break", "keep-all", "important");
+      el.style.setProperty("letter-spacing", "0.012em", "important");
+      el.style.setProperty("font-size", base.toFixed(1) + "px", "important");
     });
 
     const range = document.createRange();
@@ -30932,22 +30987,33 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
     } catch (_) {
       return;
     }
-    let measured = range.getBoundingClientRect().width;
-    if (!Number.isFinite(measured) || measured <= 0) measured = target.scrollWidth;
-    if (measured > available) {
-      const fitted = Math.max(24, base * (available / measured) * 0.97);
-      [word, target].forEach((el) =>
-        el.style.setProperty("font-size", fitted.toFixed(1) + "px", "important"),
-      );
-    }
+    let rect = range.getBoundingClientRect();
+    let measuredWidth = rect.width || target.scrollWidth || word.scrollWidth;
+    let measuredHeight = rect.height || base * 1.04;
+
+    let scale = Math.min(
+      1,
+      availableWidth / Math.max(1, measuredWidth),
+      availableHeight / Math.max(1, measuredHeight),
+    );
+    const fitted = Math.max(28, base * scale * 0.96);
+    [word, target].forEach((el) =>
+      el.style.setProperty("font-size", fitted.toFixed(1) + "px", "important"),
+    );
   }
 
   function schedule() {
-    if (frame) cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(fitSingleWord);
+    if (frameA) cancelAnimationFrame(frameA);
+    if (frameB) cancelAnimationFrame(frameB);
+    // Wait for the orientation/layout reflow before measuring, avoiding the grow-then-shrink flash.
+    frameA = requestAnimationFrame(() => {
+      frameA = 0;
+      frameB = requestAnimationFrame(fit);
+    });
   }
-  const observer = new MutationObserver(schedule);
-  observer.observe(word, { childList: true, subtree: true, characterData: true });
+
+  const mutation = new MutationObserver(schedule);
+  mutation.observe(word, { childList: true, subtree: true, characterData: true });
   if (window.ResizeObserver) {
     const resize = new ResizeObserver(schedule);
     resize.observe(stage);
@@ -30958,5 +31024,4 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
   schedule();
 })();
 </script>
-
 </body></html>
