@@ -30851,4 +30851,112 @@ body.pl:not(.sy).rima-v93-live-stage-player #pbar * {
 }
 </style>
 
+
+<style id="rimalab-v98-word-fit">
+/* V98: keep every single-word prompt on one line and scale it to the stage width. */
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy {
+  box-sizing: border-box !important;
+  font-size: clamp(64px, 14vw, 104px) !important;
+  line-height: 1.08 !important;
+  letter-spacing: 0.035em !important;
+  text-align: center !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap > .rima-v79-stage-copy,
+#lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap > .rima-challenge-copy {
+  font-size: clamp(64px, 14vw, 104px) !important;
+  letter-spacing: 0.025em !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+}
+@media (orientation: landscape) and (min-width: 560px) {
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content,
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-v79-stage-copy,
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content > .rima-challenge-copy,
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-word-wrap,
+  #lv:not([hidden]) #stg.stage #cb.rima-v95-word-content.rima-v79-very-long {
+    font-size: clamp(70px, 6.2vw, 100px) !important;
+    letter-spacing: 0.045em !important;
+  }
+}
+</style>
+<script id="rimalab-v98-single-word-autofit">
+(function () {
+  "use strict";
+  const word = document.getElementById("cb");
+  const stage = document.getElementById("stg");
+  if (!word || !stage) return;
+
+  let frame = 0;
+  function fitSingleWord() {
+    frame = 0;
+    if (!word.isConnected || !stage.clientWidth) return;
+
+    const raw = String(word.textContent || "").replace(/\u00a0/g, " ").trim();
+    const target =
+      word.querySelector(":scope > .rima-v79-stage-copy") ||
+      word.querySelector(":scope > .rima-challenge-copy") ||
+      word;
+    if (!raw) return;
+
+    // Only single tokens are forced to one line. Phrases can still wrap between words.
+    if (/\s/u.test(raw)) {
+      [word, target].forEach((el) => {
+        el.style.removeProperty("font-size");
+        el.style.removeProperty("white-space");
+        el.style.removeProperty("overflow-wrap");
+        el.style.removeProperty("word-break");
+      });
+      return;
+    }
+
+    const landscape = window.matchMedia("(orientation: landscape) and (min-width: 560px)").matches;
+    const base = landscape ? 92 : 98;
+    const available = Math.max(80, Math.min(word.clientWidth || stage.clientWidth, stage.clientWidth) - 34);
+
+    [word, target].forEach((el) => {
+      el.style.setProperty("white-space", "nowrap", "important");
+      el.style.setProperty("overflow-wrap", "normal", "important");
+      el.style.setProperty("word-break", "normal", "important");
+      el.style.setProperty("font-size", base + "px", "important");
+    });
+
+    const range = document.createRange();
+    try {
+      range.selectNodeContents(target);
+    } catch (_) {
+      return;
+    }
+    let measured = range.getBoundingClientRect().width;
+    if (!Number.isFinite(measured) || measured <= 0) measured = target.scrollWidth;
+    if (measured > available) {
+      const fitted = Math.max(24, base * (available / measured) * 0.97);
+      [word, target].forEach((el) =>
+        el.style.setProperty("font-size", fitted.toFixed(1) + "px", "important"),
+      );
+    }
+  }
+
+  function schedule() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fitSingleWord);
+  }
+  const observer = new MutationObserver(schedule);
+  observer.observe(word, { childList: true, subtree: true, characterData: true });
+  if (window.ResizeObserver) {
+    const resize = new ResizeObserver(schedule);
+    resize.observe(stage);
+    resize.observe(word);
+  }
+  window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener("orientationchange", schedule, { passive: true });
+  schedule();
+})();
+</script>
+
 </body></html>
