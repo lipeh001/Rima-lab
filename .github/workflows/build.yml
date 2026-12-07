@@ -70,4 +70,4 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-# Rebuild 3.6.7 with the final stage typography update.
+# Build 3.6.7 with final single-word auto-fit and landscape sizing.
