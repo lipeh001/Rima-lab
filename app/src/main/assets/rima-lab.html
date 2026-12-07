@@ -11516,7 +11516,7 @@ const zAnPut = (k, a, d, status) => {
   } catch (e) {}
 };
 const ZANALYZING = new Set();
-let zAnalysisCancel = null;
+let zAnalysisCancel = null, zAnalysisKey = "";
 const zFlash = (t) => {
   zMsg(t);
   setTimeout(() => {
@@ -11671,8 +11671,12 @@ function zLocLoad(my, get, ck, hint, fall) {
     }
     if (ck) ZANALYZING.add(ck);
     let cancelAnalysis = null;
+    zAnalysisKey = ck || "";
     cancelAnalysis = zAnalyzeAsync(buf, hint, (an) => {
-      if (zAnalysisCancel === cancelAnalysis) zAnalysisCancel = null;
+      if (zAnalysisCancel === cancelAnalysis) {
+        zAnalysisCancel = null;
+        zAnalysisKey = "";
+      }
       if (ck) ZANALYZING.delete(ck);
       const finalAn = an ? seguro(an) : provisional;
       /* Salva o resultado mesmo se o usuário trocar de beat antes do fim; a próxima reprodução já reutiliza essa análise. */ zAnPut(
@@ -15568,7 +15572,8 @@ function zKill() {
     zAnalysisCancel = null;
     try { cancelAnalysis(); } catch (e) {}
   }
-  if (ZS && ZS.key) ZANALYZING.delete(ZS.key);
+  if (zAnalysisKey) ZANALYZING.delete(zAnalysisKey);
+  zAnalysisKey = "";
   zClockP = 0;
   zClockT = 0;
   ZS.loadingAudio = 0;
