@@ -11695,11 +11695,6 @@ function zLocLoad(my, get, ck, hint, fall) {
     ZS.analysisCached = 0;
     zMsg("Analisando o ritmo para sincronizar o palco...");
     try { zBarUI(); } catch (e) {}
-    if (ck && ZANALYZING.has(ck)) {
-      ZS.dp = 0;
-      zBarUI();
-      return;
-    }
     if (ck) ZANALYZING.add(ck);
     let cancelAnalysis = null;
     zAnalysisKey = ck || "";
