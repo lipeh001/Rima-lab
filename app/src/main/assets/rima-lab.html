@@ -9291,7 +9291,21 @@ function lvStop() {
       $("#train-step-2").setAttribute("aria-hidden", "false");
     }
   }
-  rimaReturnPreviousScreenToTop();
+  // Clear the landscape shell before returning so its fixed layout cannot
+  // leave the setup screen anchored at the bottom of the viewport.
+  document.body.classList.remove("rima-live-landscape");
+  document.documentElement.classList.remove("rima-live-landscape");
+  const setup = $("#train-step-2");
+  const resetSetupPosition = () => {
+    if (!setup || setup.hidden) return;
+    try { setup.scrollIntoView({ block: "start", behavior: "auto" }); } catch (e) {}
+    const root = document.scrollingElement;
+    if (root) root.scrollTop = Math.max(0, setup.getBoundingClientRect().top + root.scrollTop - 8);
+  };
+  requestAnimationFrame(() => {
+    resetSetupPosition();
+    requestAnimationFrame(resetSetupPosition);
+  });
 }
 function drill(m) {
   go(0);
@@ -20806,6 +20820,12 @@ body.pl.rima-player-visible:not(.sy) #pbar {
     });
   }
   function fitMain() {
+    // The unified v100 fitter owns the stage font size in both orientations.
+    // Do not let this legacy observer overwrite its measured size on each new word.
+    if (typeof window.rimaFitStageWord === "function") {
+      window.rimaFitStageWord();
+      return;
+    }
     const word = $("#cb"),
       stage = $("#stg");
     if (!word || !stage || !stage.clientWidth) return;
