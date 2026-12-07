@@ -11356,7 +11356,7 @@ function rimaAnalyze(x, sr, opt) {
   if (!a || !(a.bpm > 0) || !(a.g0 >= 0)) return a;
   try {
     let d = null;
-    for (const t of [0.5, 0.35, 0.25]) {
+    for (const t of [0.5, 0.35, 0.25, 0.18, 0.12]) {
       d = rimaDrop(x, sr, a.bpm, a.g0, t);
       if (d) break;
     }
@@ -11470,25 +11470,26 @@ class WAP {
   }
 }
 const zMono = (b) => {
-  // A análise mantém os mesmos 130 s, mas reduz a taxa de amostragem
-  // para cerca de 16 kHz. Isso corta em ~3x a memória transferida ao Worker
-  // sem reduzir a duração examinada nem alterar o áudio que está tocando.
-  const stride = Math.max(1, Math.round(b.sampleRate / 16000));
-  const maxFrames = Math.ceil(b.sampleRate * 130);
-  const frames = Math.min(b.length, maxFrames);
-  const n = Math.ceil(frames / stride);
+  // 11.025 kHz é a taxa-base esperada pelo analisador. A redução é feita
+  // antes do Worker: conserva a mesma janela de 130 s e evita a cópia estéreo
+  // em alta resolução, sem mudar a escala temporal usada para achar a fase.
+  const targetRate = 11025;
+  const ratio = b.sampleRate / targetRate;
+  const maxFrames = Math.min(b.length, Math.ceil(b.sampleRate * 130));
+  const n = Math.floor(maxFrames / ratio);
   const samples = new Float32Array(n);
-  const ch = b.numberOfChannels;
-  for (let c = 0; c < ch; c++) {
+  const channels = b.numberOfChannels;
+  for (let c = 0; c < channels; c++) {
     const data = b.getChannelData(c);
-    for (let i = 0, j = 0; i < frames; i += stride, j++) {
-      const end = Math.min(frames, i + stride);
+    for (let j = 0; j < n; j++) {
+      const a = Math.floor(j * ratio);
+      const z = Math.min(maxFrames, Math.floor((j + 1) * ratio));
       let sum = 0;
-      for (let k = i; k < end; k++) sum += data[k];
-      samples[j] += sum / (end - i) / ch;
+      for (let k = a; k < z; k++) sum += data[k];
+      samples[j] += sum / Math.max(1, z - a) / channels;
     }
   }
-  return { samples, sampleRate: b.sampleRate / stride };
+  return { samples, sampleRate: targetRate };
 };
 const zSlug = (s) =>
   String(s)
@@ -11505,18 +11506,18 @@ try {
     .catch(() => {});
 } catch (e) {}
 const zAnGet = (k, d) => {
-  let a = ZMAN[k];
-  if (!a)
-    try {
-      a = JSON.parse(localStorage.getItem("an7_" + k) || "null");
-    } catch (e) {}
+  let a = null;
+  try {
+    // an8 invalida grades antigas calculadas por versões anteriores do analisador.
+    a = JSON.parse(localStorage.getItem("an8_" + k) || "null");
+  } catch (e) {}
   return a && a.bpm > 0 && a.g0 >= 0 && (!a.dur || Math.abs(a.dur - d) < 0.1) ? a : null;
 };
 const zAnPut = (k, a, d, status) => {
   if (!k || !a || !(a.bpm > 0) || !(a.g0 >= 0)) return;
   try {
     localStorage.setItem(
-      "an7_" + k,
+      "an8_" + k,
       JSON.stringify(
         Object.assign(
           { dur: Math.round(d * 100) / 100, analysisStatus: status || "ok", analysisAt: Date.now() },
