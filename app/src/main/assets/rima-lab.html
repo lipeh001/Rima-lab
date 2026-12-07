@@ -11516,7 +11516,7 @@ const zAnPut = (k, a, d, status) => {
   } catch (e) {}
 };
 const ZANALYZING = new Set();
-let zAnalysisCancel = null, zAnalysisKey = "";
+let zAnalysisCancel = null, zAnalysisKey = "", zLoadCancel = null;
 const zFlash = (t) => {
   zMsg(t);
   setTimeout(() => {
@@ -11611,9 +11611,32 @@ function zLocLoad(my, get, ck, hint, fall) {
     }
     try { zBarUI(); } catch (e) {}
   };
-  let loadTimeoutId = 0;
+  let loadTimeoutId = 0,
+    rejectLoadCancel = null;
+  const cancelledLoad = new Promise((_, rej) => { rejectLoadCancel = rej; });
+  const cancelLoad = () => {
+    if (loadTimeoutId) clearTimeout(loadTimeoutId);
+    loadTimeoutId = 0;
+    if (rejectLoadCancel) {
+      const reject = rejectLoadCancel;
+      rejectLoadCancel = null;
+      reject(new Error("carregamento cancelado"));
+    }
+  };
+  zLoadCancel = cancelLoad;
+  const releaseLoad = () => {
+    if (loadTimeoutId) clearTimeout(loadTimeoutId);
+    loadTimeoutId = 0;
+    rejectLoadCancel = null;
+    if (zLoadCancel === cancelLoad) zLoadCancel = null;
+  };
   const timeout = new Promise((_, rej) => {
-    loadTimeoutId = setTimeout(() => rej(new Error("tempo de carregamento excedido")), 50000);
+    loadTimeoutId = setTimeout(() => {
+      loadTimeoutId = 0;
+      if (zLoadCancel === cancelLoad) zLoadCancel = null;
+      rejectLoadCancel = null;
+      rej(new Error("tempo de carregamento excedido"));
+    }, 50000);
   });
   const accept = (buf) => {
     if (my != zTok || !play) return;
@@ -11727,14 +11750,14 @@ function zLocLoad(my, get, ck, hint, fall) {
     }
     finalFail();
   };
-  Promise.race([Promise.resolve().then(get), timeout])
+  Promise.race([Promise.resolve().then(get), timeout, cancelledLoad])
     .then((ab) => {
-      clearTimeout(loadTimeoutId);
+      releaseLoad();
       return ctx.decodeAudioData(ab);
     })
     .then(accept)
     .catch((err) => {
-      clearTimeout(loadTimeoutId);
+      releaseLoad();
       fail(err);
     });
 }
@@ -15567,6 +15590,11 @@ function zApi(cb) {
 }
 function zKill() {
   zTok++;
+  if (zLoadCancel) {
+    const cancelLoad = zLoadCancel;
+    zLoadCancel = null;
+    try { cancelLoad(); } catch (e) {}
+  }
   if (zAnalysisCancel) {
     const cancelAnalysis = zAnalysisCancel;
     zAnalysisCancel = null;
