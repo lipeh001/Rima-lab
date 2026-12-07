@@ -69,3 +69,5 @@ jobs:
           name: RimaLab-3.6.6-release
           path: out/*
           if-no-files-found: error
+
+# Rebuild 3.6.6 with the final stage typography update.
