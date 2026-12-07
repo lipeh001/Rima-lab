@@ -423,6 +423,23 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                boolean didCrash = detail != null && detail.didCrash();
+                int priorityAtExit = detail != null ? detail.rendererPriorityAtExit() : -1;
+                android.app.ActivityManager.MemoryInfo memory = new android.app.ActivityManager.MemoryInfo();
+                try {
+                    android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                    if (am != null) am.getMemoryInfo(memory);
+                } catch (Exception ignored) {}
+                getSharedPreferences("rima_runtime_diagnostics", MODE_PRIVATE).edit()
+                        .putLong("renderer_exit_at", System.currentTimeMillis())
+                        .putBoolean("renderer_did_crash", didCrash)
+                        .putInt("renderer_priority_at_exit", priorityAtExit)
+                        .putLong("available_memory_bytes", memory.availMem)
+                        .putBoolean("system_low_memory", memory.lowMemory)
+                        .apply();
+                android.util.Log.e("RimaLabRuntime", "WebView renderer exited; didCrash=" + didCrash
+                        + ", priority=" + priorityAtExit + ", availableMemory=" + memory.availMem
+                        + ", lowMemory=" + memory.lowMemory);
                 if (view != web) {
                     view.destroy();
                     return true;
