@@ -42,8 +42,31 @@ public class MainActivity extends Activity {
     // Origem https neutra para a página (o widget do SoundCloud não exige origem específica).
     private static final String BASE = "https://appassets.androidplatform.net/";
     private WebView web;
+    private static final int REQ_MIC = 77;
     private PermissionRequest pendingMic;
+    private WebView pendingMicWeb;
+    private boolean micPermissionInFlight = false;
     private static MainActivity inst;
+
+    // Resolve WebView permission callbacks defensively: a stale Chromium request must
+    // never be allowed to crash or close the Android activity after the system dialog.
+    private void resolveMicRequest(boolean granted) {
+        final PermissionRequest request = pendingMic;
+        final WebView owner = pendingMicWeb;
+        pendingMic = null;
+        pendingMicWeb = null;
+        micPermissionInFlight = false;
+        if (request == null) return;
+        try {
+            if (granted && !isFinishing() && !isDestroyed() && owner != null && owner == web) {
+                request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            } else {
+                request.deny();
+            }
+        } catch (RuntimeException ignored) {
+            try { request.deny(); } catch (RuntimeException ignoredAgain) {}
+        }
+    }
 
     /** Comando vindo da notificação (tocar/pausar) para dentro da página. */
     static void remote(final String a) {
@@ -351,20 +374,50 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "RimaNative");
         web.setWebChromeClient(new WebChromeClient() {
-            // Microfone da calibragem: pede a permissão do Android e libera para a página
+            // Microfone da calibragem: valida a origem, pede a permissão Android uma vez
+            // e trata callbacks cancelados/obsoletos sem derrubar o app.
             @Override public void onPermissionRequest(final PermissionRequest req) {
+                if (req == null) return;
                 runOnUiThread(new Runnable() { @Override public void run() {
-                    boolean mic = false;
-                    for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) mic = true;
-                    if (!mic) { req.deny(); return; }
+                    if (isFinishing() || isDestroyed() || web == null) {
+                        try { req.deny(); } catch (RuntimeException ignored) {}
+                        return;
+                    }
+                    boolean audio = false;
+                    for (String resource : req.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) audio = true;
+                    }
+                    Uri origin = req.getOrigin();
+                    boolean trustedOrigin = origin != null
+                            && "https".equalsIgnoreCase(origin.getScheme())
+                            && "appassets.androidplatform.net".equalsIgnoreCase(origin.getHost());
+                    if (!audio || !trustedOrigin) {
+                        try { req.deny(); } catch (RuntimeException ignored) {}
+                        return;
+                    }
                     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-                    } else {
-                        if (pendingMic != null) pendingMic.deny();
-                        pendingMic = req;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 77);
+                        try { req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); }
+                        catch (RuntimeException ignored) { try { req.deny(); } catch (RuntimeException ignoredAgain) {} }
+                        return;
+                    }
+                    if (micPermissionInFlight) {
+                        try { req.deny(); } catch (RuntimeException ignored) {}
+                        return;
+                    }
+                    if (pendingMic != null) resolveMicRequest(false);
+                    pendingMic = req;
+                    pendingMicWeb = web;
+                    micPermissionInFlight = true;
+                    try {
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                    } catch (RuntimeException error) {
+                        resolveMicRequest(false);
                     }
                 }});
+            }
+
+            @Override public void onPermissionRequestCanceled(PermissionRequest req) {
+                if (req != null && req == pendingMic) resolveMicRequest(false);
             }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -468,10 +521,9 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        if (code == 77 && pendingMic != null) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingMic.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-            else pendingMic.deny();
-            pendingMic = null;
+        if (code == REQ_MIC) {
+            boolean granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            resolveMicRequest(granted);
         } else if (code == 78 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && web != null) {
             web.post(new Runnable() { @Override public void run() {
                 web.evaluateJavascript("window.rimaNotifGranted&&rimaNotifGranted()", null);
@@ -485,6 +537,7 @@ public class MainActivity extends Activity {
         if (web != null && !notifOn()) web.evaluateJavascript("window.rimaLeave&&rimaLeave()", null);
     }
     @Override protected void onDestroy() {
+        resolveMicRequest(false);
         stopService(new Intent(this, MusicService.class));
         inst = null;
         if (web != null) web.destroy();
