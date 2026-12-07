@@ -11467,7 +11467,21 @@ class WAP {
     try {
       this.g.disconnect();
     } catch (e) {}
+    // Libera a referência ao AudioBuffer imediatamente ao trocar de faixa.
+    this.buf = null;
   }
+}
+// Serializa decodificações: decodeAudioData não pode ser cancelado depois de iniciado.
+// Ao trocar de beat, uma decodificação antiga termina antes da próxima começar;
+// trabalhos obsoletos são descartados antes de alocar outro AudioBuffer.
+let zDecodeQueue = Promise.resolve();
+function zDecodeAudio(ab, token) {
+  const job = zDecodeQueue.catch(() => {}).then(() => {
+    if (token !== zTok) throw new Error("decodificação obsoleta");
+    return ctx.decodeAudioData(ab);
+  });
+  zDecodeQueue = job.then(() => undefined, () => undefined);
+  return job;
 }
 const zMono = (b) => {
   // 11.025 kHz é a taxa-base esperada pelo analisador. A redução é feita
@@ -11769,7 +11783,7 @@ function zLocLoad(my, get, ck, hint, fall) {
       Promise.race([Promise.resolve().then(() => zBeatGetFreshV74(ck)), retryTimeout, cancelledRetry])
         .then((ab) => {
           releaseRetry();
-          return ctx.decodeAudioData(ab && ab.slice ? ab.slice(0) : ab);
+          return zDecodeAudio(ab && ab.slice ? ab.slice(0) : ab, my);
         })
         .then(accept)
         .catch(() => {
@@ -11783,7 +11797,7 @@ function zLocLoad(my, get, ck, hint, fall) {
   Promise.race([Promise.resolve().then(get), timeout, cancelledLoad])
     .then((ab) => {
       releaseLoad();
-      return ctx.decodeAudioData(ab);
+      return zDecodeAudio(ab, my);
     })
     .then(accept)
     .catch((err) => {
