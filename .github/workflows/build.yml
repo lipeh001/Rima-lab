@@ -60,7 +60,7 @@ jobs:
           grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' out/signature-verification.txt
           "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.9.apk | tee out/package-info.txt
           grep -q "package: name='app.rimalab'" out/package-info.txt
-          grep -q "versionCode='112'" out/package-info.txt
+          grep -q "versionCode='113'" out/package-info.txt
           grep -q "versionName='3.6.9'" out/package-info.txt
           sha256sum out/RimaLab-3.6.9.apk > out/RimaLab-3.6.9.apk.sha256
 

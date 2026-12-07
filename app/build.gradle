@@ -6,7 +6,7 @@ android {
         applicationId 'app.rimalab'
         minSdk 26
         targetSdk 34
-        versionCode 112
+        versionCode 113
         versionName '3.6.9'
     }
 
