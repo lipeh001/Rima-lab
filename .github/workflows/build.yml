@@ -56,25 +56,25 @@ jobs:
             --ks "$KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --v4-signing-enabled false \
-            --out out/RimaLab-3.6.9.apk "$RUNNER_TEMP/rimalab-aligned.apk"
-          rm -f out/RimaLab-3.6.9.apk.idsig
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.9.apk | tee out/signature-verification.txt
-          "$BUILD_TOOLS/zipalign" -c -v 4 out/RimaLab-3.6.9.apk
+            --out out/RimaLab-3.6.10.apk "$RUNNER_TEMP/rimalab-aligned.apk"
+          rm -f out/RimaLab-3.6.10.apk.idsig
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.10.apk | tee out/signature-verification.txt
+          "$BUILD_TOOLS/zipalign" -c -v 4 out/RimaLab-3.6.10.apk
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature-verification.txt
           grep -q 'Verified using v3 scheme (APK Signature Scheme v3): false' out/signature-verification.txt
           grep -q 'Verified using v4 scheme (APK Signature Scheme v4): false' out/signature-verification.txt
-          "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.9.apk | tee out/package-info.txt
+          "$BUILD_TOOLS/aapt" dump badging out/RimaLab-3.6.10.apk | tee out/package-info.txt
           grep -q "package: name='app.rimalab'" out/package-info.txt
-          grep -q "versionCode='121'" out/package-info.txt
-          grep -q "versionName='3.6.9'" out/package-info.txt
-          sha256sum out/RimaLab-3.6.9.apk > out/RimaLab-3.6.9.apk.sha256
+          grep -q "versionCode='122'" out/package-info.txt
+          grep -q "versionName='3.6.10'" out/package-info.txt
+          sha256sum out/RimaLab-3.6.10.apk > out/RimaLab-3.6.10.apk.sha256
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RimaLab-3.6.9-release
+          name: RimaLab-3.6.10-release
           path: out/*
           if-no-files-found: error
 
-# Build 3.6.9 with horizontal single-line fit and stable hint layout.
+# Build 3.6.10 with horizontal single-line fit and stable hint layout.
 
-# Release build refreshed after the 3.6.9 player/cache and orientation fixes.
+# Release build refreshed after the 3.6.10 player/cache and orientation fixes.
