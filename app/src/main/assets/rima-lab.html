@@ -11516,6 +11516,7 @@ const zAnPut = (k, a, d, status) => {
   } catch (e) {}
 };
 const ZANALYZING = new Set();
+let zAnalysisCancel = null;
 const zFlash = (t) => {
   zMsg(t);
   setTimeout(() => {
@@ -11529,27 +11530,31 @@ function zAnalyzeAsync(buf, hint, done) {
     samples = zMono(buf);
   } catch (e) {
     done(null);
-    return;
+    return function () {};
   }
   if (typeof Worker !== "function" || typeof Blob !== "function" || !URL.createObjectURL) {
     done(null);
-    return;
+    return function () {};
   }
   let worker = null,
     url = "";
   let settled = false;
-  const finish = (a) => {
+  const finish = (a, notify) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
     try {
-      worker && worker.terminate();
+      if (worker) {
+        worker.onmessage = worker.onerror = null;
+        worker.terminate();
+      }
     } catch (e) {}
     try {
-      url && URL.revokeObjectURL(url);
+      if (url) URL.revokeObjectURL(url);
     } catch (e) {}
-    done(a && isFinite(a.bpm) && isFinite(a.g0) ? a : null);
+    if (notify !== false) done(a && isFinite(a.bpm) && isFinite(a.g0) ? a : null);
   };
+  const cancel = () => finish(null, false);
   const timer = setTimeout(() => finish(null), 15000);
   try {
     const src = [
@@ -11568,6 +11573,7 @@ function zAnalyzeAsync(buf, hint, done) {
   } catch (e) {
     finish(null);
   }
+  return cancel;
 }
 function zLocLoad(my, get, ck, hint, fall) {
   ini();
@@ -11605,9 +11611,10 @@ function zLocLoad(my, get, ck, hint, fall) {
     }
     try { zBarUI(); } catch (e) {}
   };
-  const timeout = new Promise((_, rej) =>
-    setTimeout(() => rej(new Error("tempo de carregamento excedido")), 50000),
-  );
+  let loadTimeoutId = 0;
+  const timeout = new Promise((_, rej) => {
+    loadTimeoutId = setTimeout(() => rej(new Error("tempo de carregamento excedido")), 50000);
+  });
   const accept = (buf) => {
     if (my != zTok || !play) return;
     decoded = 1;
@@ -11663,7 +11670,9 @@ function zLocLoad(my, get, ck, hint, fall) {
       return;
     }
     if (ck) ZANALYZING.add(ck);
-    zAnalyzeAsync(buf, hint, (an) => {
+    let cancelAnalysis = null;
+    cancelAnalysis = zAnalyzeAsync(buf, hint, (an) => {
+      if (zAnalysisCancel === cancelAnalysis) zAnalysisCancel = null;
       if (ck) ZANALYZING.delete(ck);
       const finalAn = an ? seguro(an) : provisional;
       /* Salva o resultado mesmo se o usuário trocar de beat antes do fim; a próxima reprodução já reutiliza essa análise. */ zAnPut(
@@ -11685,6 +11694,7 @@ function zLocLoad(my, get, ck, hint, fall) {
         zBarUI();
       }
     });
+    zAnalysisCancel = cancelAnalysis;
   };
   const fail = (err) => {
     if (my != zTok) return;
@@ -11695,21 +11705,34 @@ function zLocLoad(my, get, ck, hint, fall) {
       try {
         zBarUI();
       } catch (e) {}
-      const retryTimeout = new Promise((_, rej) =>
-        setTimeout(() => rej(new Error("tempo de recuperação excedido")), 45000),
-      );
+      let retryTimeoutId = 0;
+      const retryTimeout = new Promise((_, rej) => {
+        retryTimeoutId = setTimeout(() => rej(new Error("tempo de recuperação excedido")), 45000);
+      });
       Promise.race([Promise.resolve().then(() => zBeatGetFreshV74(ck)), retryTimeout])
-        .then((ab) => ctx.decodeAudioData(ab && ab.slice ? ab.slice(0) : ab))
+        .then((ab) => {
+          clearTimeout(retryTimeoutId);
+          return ctx.decodeAudioData(ab && ab.slice ? ab.slice(0) : ab);
+        })
         .then(accept)
-        .catch(finalFail);
+        .catch(() => {
+          clearTimeout(retryTimeoutId);
+          finalFail();
+        });
       return;
     }
     finalFail();
   };
   Promise.race([Promise.resolve().then(get), timeout])
-    .then((ab) => ctx.decodeAudioData(ab))
+    .then((ab) => {
+      clearTimeout(loadTimeoutId);
+      return ctx.decodeAudioData(ab);
+    })
     .then(accept)
-    .catch(fail);
+    .catch((err) => {
+      clearTimeout(loadTimeoutId);
+      fail(err);
+    });
 }
 /* lembra onde você parou em cada beat (pelo nome): o tempo 1 do compasso onde estava. Na próxima vez o beat volta de lá, com 1 compasso para ouvir e a contagem 3, 2, 1 */
 const zRsKey = () => (ZS.k == "lib" && ZS.key ? "rs_" + ZS.key : null);
@@ -15540,6 +15563,12 @@ function zApi(cb) {
 }
 function zKill() {
   zTok++;
+  if (zAnalysisCancel) {
+    const cancelAnalysis = zAnalysisCancel;
+    zAnalysisCancel = null;
+    try { cancelAnalysis(); } catch (e) {}
+  }
+  if (ZS && ZS.key) ZANALYZING.delete(ZS.key);
   zClockP = 0;
   zClockT = 0;
   ZS.loadingAudio = 0;
