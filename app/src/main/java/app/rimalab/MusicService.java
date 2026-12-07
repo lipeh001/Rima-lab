@@ -12,10 +12,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.IBinder;
@@ -118,7 +115,7 @@ public class MusicService extends Service {
         return new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_stat_beat)
                 .setColor(0xFFC6FF3D)
-                .setLargeIcon(art())
+                .setLargeIcon(appIcon())
                 .setContentTitle(title)
                 .setContentText(playing ? "Reproduzindo · Treino de freestyle" : "Pausado · toque para continuar")
                 .setSubText("Rima Lab")
@@ -138,23 +135,19 @@ public class MusicService extends Service {
         super.onDestroy();
     }
 
-    /** Capa do beat: quadrado arredondado em degradê verde com barras de onda sonora. */
-    private Bitmap art() {
-        int s = 256;
-        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(0, 0, s, s, 0xFF26321D, 0xFF0B0D09, Shader.TileMode.CLAMP));
-        c.drawRoundRect(new RectF(0, 0, s, s), 56, 56, p);
-        p.setShader(null);
-        p.setColor(0xFFD7FB57);
-        float[] h = {.28f, .5f, .78f, .42f, .64f, .34f};
-        float w = 20, gap = 14, x = (s - (6 * w + 5 * gap)) / 2;
-        for (int i = 0; i < 6; i++) {
-            float hh = s * h[i];
-            c.drawRoundRect(new RectF(x, (s - hh) / 2, x + w, (s + hh) / 2), 10, 10, p);
-            x += w + gap;
+    /** Usa a marca oficial do launcher também como imagem grande do player. */
+    private Bitmap appIcon() {
+        final int size = 256;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        try {
+            Drawable drawable = getPackageManager().getApplicationIcon(getApplicationInfo());
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+        } catch (Exception ignored) {
+            bitmap.recycle();
+            return null;
         }
-        return b;
+        return bitmap;
     }
 }
