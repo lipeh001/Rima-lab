@@ -47,13 +47,15 @@ jobs:
           KEYSTORE="$RUNNER_TEMP/rimalab-release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
-          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$BUILD_TOOLS/zipalign"
+          test -x "$BUILD_TOOLS/apksigner"
           "$BUILD_TOOLS/zipalign" -f -v 4 "$UNSIGNED" "$RUNNER_TEMP/rimalab-aligned.apk"
           mkdir -p out
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false \
             --out out/RimaLab-3.6.9.apk "$RUNNER_TEMP/rimalab-aligned.apk"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs out/RimaLab-3.6.9.apk | tee out/signature-verification.txt
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' out/signature-verification.txt
