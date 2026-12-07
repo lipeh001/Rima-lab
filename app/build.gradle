@@ -6,8 +6,8 @@ android {
         applicationId 'app.rimalab'
         minSdk 26
         targetSdk 34
-        versionCode 121
-        versionName '3.6.9'
+        versionCode 122
+        versionName '3.6.10'
     }
 
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
